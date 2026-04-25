@@ -1,0 +1,7 @@
+- [x] `google_workspace.py` is implemented and prompts for `[Y/n]` consent on state-modifying actions.
+- [x] `email_triage.py` is implemented and prompts for `[Y/n]` consent on state-modifying actions (sending/drafting replies).
+- [x] `linear_integration.py` is implemented and prompts for `[Y/n]` consent on state-modifying actions (creating/updating issues).
+- [x] `telephony_ops.py` is implemented and prompts for `[Y/n]` consent on state-modifying actions (buying numbers, triggering calls).
+- [x] All new tools securely load any required credentials via `os.getenv()`.
+- [x] Strict type hinting and schemas are maintained for all Batch 3 tools.
+- [x] All new tools are correctly registered and exported in `tools/__init__.py`.

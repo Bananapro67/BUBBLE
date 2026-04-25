@@ -8,6 +8,10 @@ from .terminal_control import TerminalControlTool
 from .web_search_pro import WebSearchProTool
 from .arxiv_search import ArxivSearchTool
 from .session_memory import SessionMemoryTool
+from .google_workspace import GoogleWorkspaceTool
+from .email_triage import EmailTriageTool
+from .linear_integration import LinearIntegrationTool
+from .telephony_ops import TelephonyOpsTool
 
 __all__ = [
     "BaseTool",
@@ -24,7 +28,11 @@ __all__ = [
     "TerminalControlTool",
     "WebSearchProTool",
     "ArxivSearchTool",
-    "SessionMemoryTool"
+    "SessionMemoryTool",
+    "GoogleWorkspaceTool",
+    "EmailTriageTool",
+    "LinearIntegrationTool",
+    "TelephonyOpsTool"
 ]
 
 
