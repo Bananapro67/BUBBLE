@@ -12,3 +12,4 @@ litellm
 apscheduler
 httpx
 docker
+pathspec

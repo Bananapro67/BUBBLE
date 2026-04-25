@@ -14,6 +14,7 @@ from .linear_integration import LinearIntegrationTool
 from .telephony_ops import TelephonyOpsTool
 from .diagramming import DiagrammingTool
 from .youtube_ops import YouTubeOpsTool
+from .repo_chat import RepoChatTool
 
 __all__ = [
     "BaseTool",
@@ -36,7 +37,8 @@ __all__ = [
     "LinearIntegrationTool",
     "TelephonyOpsTool",
     "DiagrammingTool",
-    "YouTubeOpsTool"
+    "YouTubeOpsTool",
+    "RepoChatTool"
 ]
 
 
