@@ -6,9 +6,10 @@ Nexus-Prime currently has basic local execution capabilities but lacks a robust 
 ## What Changes
 - Add `core/security_filter.py` to aggressively scrub API keys and sensitive tokens from LLM outputs and logs.
 - Refactor `tools/system_ops.py` to intercept destructive host commands (e.g., `rm`, `del`) and require an explicit `[Y/n]` TUI confirmation.
-- Implement a `sandbox_execution` method (via Docker SDK or strict subprocess with dropped privileges) to isolate untrusted code execution within a designated `workspace/` directory.
+- Implement a `sandbox_execution` method prioritizing the `docker` Python SDK to isolate untrusted code execution within a designated `workspace/` directory. Use a restricted subprocess only as a fallback if the Docker daemon is not detected.
 - Update `core/agent_loop.py` to wrap LLM calls with the new security filter.
 - Implement the "Procedural Learning Loop" in `core/agent_loop.py`: When a requested tool is missing, the agent autonomously writes a Python script, tests it in the sandbox, saves it to `tools/`, dynamically loads it, and updates `StateMemory`.
+- Add a constraint to the Procedural Learning Loop: If tool synthesis fails the sandbox test, the agent reflects and retries a maximum of 3 times before gracefully aborting.
 
 ## Impact
 - Affected specs: `init-nexus-prime`
@@ -34,7 +35,7 @@ The system SHALL automatically redact API keys, passwords, and tokens from all o
 - **THEN** the `security_filter` replaces the secret with `[REDACTED]` and prevents it from leaking into logs or terminal output.
 
 ### Requirement: Procedural Memory (Skill Synthesis)
-The system SHALL autonomously generate, test, and register missing tools.
-#### Scenario: Tool Not Found
-- **WHEN** the user requests a capability not present in the `tools/` directory.
-- **THEN** the agent enters a learning loop, writes the Python code, tests it in the sandbox, saves it to `tools/`, registers it, and updates its `StateMemory`.
+The system SHALL autonomously generate, test, and register missing tools, with a maximum of 3 retry attempts.
+#### Scenario: Tool Synthesis Failure
+- **WHEN** the agent fails to successfully test a newly synthesized tool in the sandbox after 3 reflection retries.
+- **THEN** it gracefully aborts the learning loop, informs the user of the failure, and prevents an infinite coding loop.

@@ -1,13 +1,18 @@
 import json
 import logging
 import inspect
+import os
+import sys
+import importlib
 from typing import Any, Dict, List, Optional
 
 import litellm
 from litellm import completion
 
-from nexus_prime.core.memory import VectorMemory
+from nexus_prime.core.memory import VectorMemory, StateMemory
+from nexus_prime.core.sandbox import sandbox_execution
 from nexus_prime.tools.base import registry, BaseTool
+from nexus_prime.core.security_filter import SecurityFilter, PromptInjectionError
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +96,125 @@ class AgentLoop:
             })
         return tool_schemas
 
+    def _learn_tool(self, tool_name: str, args_json: str) -> BaseTool:
+        """
+        Procedural Learning Loop: Generate, test, and register a missing tool.
+        """
+        logger.info(f"Initiating Procedural Learning Loop for missing tool: {tool_name}")
+        
+        prompt = f"""
+You need to implement a Python tool named '{tool_name}' for our AI agent.
+The tool was called with these arguments: {args_json}
+
+Write a complete Python script that:
+1. Imports `BaseTool` and `register_tool` from `nexus_prime.tools.base`.
+2. Defines a class for the tool inheriting from `BaseTool`. The `__init__` method must take no arguments.
+3. Sets the class attributes `name = "{tool_name}"` and a descriptive `description`.
+4. Implements the `def execute(self, **kwargs) -> Any:` method to handle the arguments.
+5. Decorates the class with `@register_tool`.
+6. At the bottom, under `if __name__ == "__main__":`, instantiate the tool and call `execute` with valid test arguments that won't fail, and print the result. This will be used to test the script.
+
+Output ONLY valid Python code. Do not include markdown formatting like ```python.
+"""
+        messages: List[Dict[str, Any]] = [
+            {"role": "system", "content": "You are an expert Python developer."},
+            {"role": "user", "content": prompt}
+        ]
+        
+        for attempt in range(self.max_retries):
+            try:
+                response = completion(model=self.model_name, messages=messages)
+                script_content = response.choices[0].message.content or ""
+                script_content = script_content.strip()
+                
+                # Clean up potential markdown formatting if LLM still includes it
+                if script_content.startswith("```python"):
+                    script_content = script_content[9:]
+                elif script_content.startswith("```"):
+                    script_content = script_content[3:]
+                if script_content.endswith("```"):
+                    script_content = script_content[:-3]
+                script_content = script_content.strip()
+                
+                # Save to temp file
+                workspace_dir = os.path.join(os.path.dirname(__file__), "..", "..", "workspace")
+                os.makedirs(workspace_dir, exist_ok=True)
+                temp_file = f"temp_{tool_name}.py"
+                temp_path = os.path.join(workspace_dir, temp_file)
+                with open(temp_path, "w") as f:
+                    f.write(script_content)
+                    
+                # Test it
+                test_result = sandbox_execution(f"PYTHONPATH=.. python {temp_file}")
+                if test_result.get("success"):
+                    # Success! Save to actual tools directory
+                    tools_dir = os.path.join(os.path.dirname(__file__), "..", "tools")
+                    tool_path = os.path.join(tools_dir, f"{tool_name}.py")
+                    
+                    with open(tool_path, "w") as f:
+                        f.write(script_content)
+                        
+                    # Reload registry
+                    module_name = f"nexus_prime.tools.{tool_name}"
+                    try:
+                        if module_name in sys.modules:
+                            importlib.reload(sys.modules[module_name])
+                        else:
+                            importlib.import_module(module_name)
+                    except RuntimeError as e:
+                        if "already registered" in str(e):
+                            pass # Ignored
+                        else:
+                            raise
+                    except Exception as e:
+                        logger.error(f"Failed to load new tool module: {e}")
+                        raise KeyError(f"Tool {tool_name} was generated but failed to load: {e}")
+                    
+                    # Add it to __init__.py of tools
+                    init_path = os.path.join(tools_dir, "__init__.py")
+                    with open(init_path, "r") as f:
+                        init_content = f.read()
+                    
+                    import_stmt = f"from .{tool_name} import *"
+                    if import_stmt not in init_content:
+                        with open(init_path, "a") as f:
+                            f.write(f"\n{import_stmt}\n")
+                    
+                    # Update StateMemory
+                    # Use absolute path to the root dir's state.db or default
+                    # Actually memory.py defaults to "state.db" in cwd. 
+                    # We can use the project root's state.db.
+                    # In tests it might use default.
+                    state_mem = StateMemory()
+                    learned_tools = state_mem.get("learned_tools", [])
+                    if tool_name not in learned_tools:
+                        learned_tools.append(tool_name)
+                        state_mem.set("learned_tools", learned_tools)
+                    
+                    # Update self.tools
+                    self.tools = self._get_tool_schemas()
+                    
+                    # Remove temp file
+                    if os.path.exists(temp_path):
+                        os.remove(temp_path)
+                        
+                    return registry.get_tool(tool_name)
+                else:
+                    # Failed, add error to messages and retry
+                    error_output = test_result.get("error") or test_result.get("output")
+                    logger.warning(f"Generated tool '{tool_name}' failed test: {error_output}")
+                    messages.append({"role": "assistant", "content": script_content})
+                    messages.append({"role": "user", "content": f"The script failed with error:\n{error_output}\nPlease fix the error and provide the updated Python code ONLY."})
+            except KeyError:
+                raise
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                logger.error(f"Error during procedural learning loop for {tool_name}: {e}")
+                messages.append({"role": "user", "content": f"An error occurred during generation or execution: {e}. Please fix and provide updated code."})
+                
+        raise KeyError(f"Procedural Learning Loop failed to create tool '{tool_name}' after {self.max_retries} attempts.")
+
     def run(self, task: str) -> str:
         """
         Execute the agent loop for a given task.
@@ -122,6 +246,9 @@ class AgentLoop:
         
         for iteration in range(self.max_iterations):
             try:
+                # Security filter on messages before sending to LLM
+                messages = SecurityFilter.filter_messages(messages)
+
                 # 2. Execution of completion
                 response = completion(
                     model=self.model_name,
@@ -167,7 +294,11 @@ class AgentLoop:
                             args.update(kwargs_dict)
                             
                         try:
-                            tool = registry.get_tool(tool_name)
+                            try:
+                                tool = registry.get_tool(tool_name)
+                            except KeyError:
+                                tool = self._learn_tool(tool_name, tool_call.function.arguments)
+                                
                             result = tool.execute(**args)
                             consecutive_tool_failures = 0
                             
@@ -202,8 +333,11 @@ class AgentLoop:
                             })
                 else:
                     # Final answer reached
-                    return message.content or ""
+                    return SecurityFilter.filter_output(message.content or "")
                     
+            except PromptInjectionError as e:
+                # Immediately abort on prompt injection
+                raise AgentError(f"Security error: {e}")
             except MaxRetriesExceededError:
                 raise
             except Exception as e:

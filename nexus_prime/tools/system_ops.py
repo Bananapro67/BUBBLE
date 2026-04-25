@@ -1,14 +1,30 @@
 import os
 import subprocess
-from typing import Any, Dict
+import re
+import questionary
+from typing import Any, Dict, Optional
 from .base import BaseTool, register_tool
+
+SENSITIVE_PATHS = ['/etc', '/root', '/var', '/sys', '/proc', '/dev']
+DESTRUCTIVE_COMMANDS = ['rm', 'del', 'mkfs', 'dd', 'fdisk', 'shred']
+
+def is_sensitive_path(path: str) -> bool:
+    abs_path = os.path.abspath(path)
+    return any(abs_path.startswith(sp) for sp in SENSITIVE_PATHS)
+
+def is_destructive_command(command: str) -> bool:
+    for cmd in DESTRUCTIVE_COMMANDS:
+        if re.search(rf'\b{cmd}\b', command):
+            return True
+    return False
+
 
 @register_tool
 class FileReadTool(BaseTool):
     name = "file_read"
     description = "Read the contents of a file."
 
-    def execute(self, file_path: str, **kwargs: Any) -> str:
+    def execute(self, file_path: str, **kwargs: Any) -> str:  # type: ignore[override]
         """
         Read content from a specified file.
 
@@ -35,7 +51,7 @@ class FileWriteTool(BaseTool):
     name = "file_write"
     description = "Write content to a file."
 
-    def execute(self, file_path: str, content: str, append: bool = False, **kwargs: Any) -> str:
+    def execute(self, file_path: str, content: str, append: bool = False, **kwargs: Any) -> str:  # type: ignore[override]
         """
         Write or append content to a specified file.
 
@@ -52,6 +68,11 @@ class FileWriteTool(BaseTool):
         if not isinstance(content, str):
             raise ValueError("The 'content' parameter must be a string.")
 
+        if is_sensitive_path(file_path):
+            consent = questionary.confirm(f"Warning: '{file_path}' is a sensitive path. Do you want to proceed?").ask()
+            if not consent:
+                return "Execution aborted by user."
+
         mode = "a" if append else "w"
         try:
             # Ensure the directory exists
@@ -67,7 +88,7 @@ class BashExecuteTool(BaseTool):
     name = "bash_execute"
     description = "Execute a bash command and return its output."
 
-    def execute(self, command: str, cwd: str = None, timeout: int = 30, **kwargs: Any) -> Dict[str, Any]:
+    def execute(self, command: str, cwd: Optional[str] = None, timeout: int = 30, **kwargs: Any) -> Dict[str, Any]:  # type: ignore[override]
         """
         Execute a bash command.
 
@@ -81,6 +102,15 @@ class BashExecuteTool(BaseTool):
         """
         if not isinstance(command, str) or not command.strip():
             raise ValueError("The 'command' parameter must be a non-empty string.")
+
+        if is_destructive_command(command):
+            consent = questionary.confirm(f"Warning: The command '{command}' appears to be destructive. Do you want to proceed?").ask()
+            if not consent:
+                return {
+                    "stdout": "Execution aborted by user.",
+                    "stderr": "",
+                    "returncode": 1
+                }
 
         try:
             result = subprocess.run(

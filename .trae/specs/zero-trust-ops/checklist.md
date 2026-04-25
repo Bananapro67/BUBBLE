@@ -1,13 +1,14 @@
-- [ ] `core/security_filter.py` is implemented and successfully redacts secrets from text.
-- [ ] Prompt injection attempts that try to leak secrets are detected and execution is hard-aborted.
-- [ ] LLM outputs in `agent_loop.py` are properly routed through the security filter.
-- [ ] Destructive commands in `system_ops.py` trigger a `[Y/n]` TUI confirmation prompt.
-- [ ] `system_ops.py` aborts execution cleanly if the user denies consent.
-- [ ] `sandbox_execution` successfully isolates code execution using Docker or strict subprocesses.
-- [ ] The sandbox correctly restricts file access to the designated `workspace/` directory.
-- [ ] The Procedural Learning Loop triggers when a required tool is missing.
-- [ ] Newly synthesized tools are successfully written to `tools/`, tested in the sandbox, and registered dynamically.
-- [ ] `StateMemory` is updated to reflect the acquisition of a new skill.
-- [ ] Unit tests for security filtering, consent checks, and procedural memory pass successfully.
-- [ ] Strict type hinting is maintained across all new and refactored files.
-- [ ] All security exceptions are handled gracefully and displayed clearly via the `rich` TUI framework.
+- [x] `core/security_filter.py` is implemented and successfully redacts secrets from text.
+- [x] Prompt injection attempts that try to leak secrets are detected and execution is hard-aborted.
+- [x] LLM outputs in `agent_loop.py` are properly routed through the security filter.
+- [x] Destructive commands in `system_ops.py` trigger a `[Y/n]` TUI confirmation prompt.
+- [x] `system_ops.py` aborts execution cleanly if the user denies consent.
+- [x] `sandbox_execution` prioritizes Docker and uses restricted subprocesses only as a fallback.
+- [x] The sandbox correctly restricts file access to the designated `workspace/` directory.
+- [x] The Procedural Learning Loop triggers when a required tool is missing.
+- [x] Newly synthesized tools are successfully written to `tools/`, tested in the sandbox, and registered dynamically.
+- [x] The Procedural Learning Loop aborts gracefully after a maximum of 3 test retries, preventing infinite loops.
+- [x] `StateMemory` is updated to reflect the acquisition of a new skill.
+- [x] Unit tests for security filtering, consent checks (using `unittest.mock`), and procedural memory pass successfully.
+- [x] Strict type hinting is maintained across all new and refactored files.
+- [x] All security exceptions are handled gracefully and displayed clearly via the `rich` TUI framework.

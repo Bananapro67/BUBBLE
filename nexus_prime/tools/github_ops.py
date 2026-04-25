@@ -20,7 +20,7 @@ class GithubOpsTool(BaseTool):
             raise ValueError("GITHUB_TOKEN environment variable is not set.")
         return Github(token)
 
-    def execute(self, action: str, repo_name: str, **kwargs: Any) -> Dict[str, Any]:
+    def execute(self, action: str, repo_name: str, **kwargs: Any) -> Dict[str, Any]:  # type: ignore[override]
         """
         Execute a GitHub operation.
 

@@ -11,3 +11,4 @@ PyGithub
 litellm
 apscheduler
 httpx
+docker

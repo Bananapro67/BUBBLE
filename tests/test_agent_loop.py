@@ -82,6 +82,71 @@ def test_agent_loop_tool_execution(mock_completion, agent):
     assert mock_completion.call_count == 2
 
 @patch("nexus_prime.core.agent_loop.completion")
+@patch("nexus_prime.core.agent_loop.sandbox_execution")
+@patch("builtins.open", new_callable=MagicMock)
+@patch("os.makedirs")
+@patch("os.remove")
+@patch("os.path.exists", return_value=True)
+def test_procedural_memory_failure(mock_exists, mock_remove, mock_makedirs, mock_open, mock_sandbox, mock_completion, agent):
+    # Mock LLM to always return some script
+    mock_message = MagicMock()
+    mock_message.content = "print('hello')"
+    mock_choice = MagicMock(message=mock_message)
+    mock_response = MagicMock(choices=[mock_choice])
+    mock_completion.return_value = mock_response
+    
+    # Mock sandbox to always fail
+    mock_sandbox.return_value = {"success": False, "error": "syntax error"}
+    
+    with pytest.raises(KeyError, match="Procedural Learning Loop failed to create tool 'new_tool' after 3 attempts."):
+        agent._learn_tool("new_tool", '{"arg": 1}')
+        
+    assert mock_completion.call_count == 3
+    assert mock_sandbox.call_count == 3
+
+def test_procedural_memory_success(agent):
+    import nexus_prime.core.agent_loop as al
+    
+    # Mock LLM
+    mock_message = MagicMock()
+    mock_message.content = "class NewTool(BaseTool): pass"
+    mock_choice = MagicMock(message=mock_message)
+    mock_response = MagicMock(choices=[mock_choice])
+    
+    with patch.object(al, "completion", return_value=mock_response) as mock_completion, \
+         patch.object(al, "sandbox_execution", side_effect=[
+             {"success": False, "error": "syntax error"},
+             {"success": True, "output": "ok"}
+         ]) as mock_sandbox, \
+         patch("builtins.open", new_callable=MagicMock) as mock_open, \
+         patch("os.makedirs"), \
+         patch("os.remove"), \
+         patch("os.path.exists", return_value=True), \
+         patch("importlib.import_module") as mock_import, \
+         patch.object(al, "StateMemory") as mock_state_mem:
+         
+        # Mock registry.get_tool to return a dummy tool when called at the end
+        dummy_tool = MagicMock()
+        with patch.object(registry, "get_tool", return_value=dummy_tool):
+            # Mock StateMemory
+            mock_mem_inst = MagicMock()
+            mock_mem_inst.get.return_value = []
+            mock_state_mem.return_value = mock_mem_inst
+            
+            # We also need to mock `open` so it returns some mock file for reading init.py
+            mock_file = MagicMock()
+            mock_file.read.return_value = ""
+            mock_open.return_value.__enter__.return_value = mock_file
+            
+            result = agent._learn_tool("new_tool", '{"arg": 1}')
+            
+            assert result == dummy_tool
+            assert mock_completion.call_count == 2
+            assert mock_sandbox.call_count == 2
+            mock_import.assert_called_once_with("nexus_prime.tools.new_tool")
+            mock_mem_inst.set.assert_called_once_with("learned_tools", ["new_tool"])
+
+@patch("nexus_prime.core.agent_loop.completion")
 def test_agent_loop_reflection_failure(mock_completion, agent):
     # Call failing_tool
     tool_call = MagicMock()

@@ -4,6 +4,8 @@ import logging
 import sys
 import threading
 import uvicorn
+from rich.console import Console
+from rich.panel import Panel
 
 from nexus_prime.core.agent_loop import AgentLoop
 from nexus_prime.core.proactive import create_default_scheduler
@@ -12,6 +14,7 @@ from nexus_prime.api.server import app
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
+console = Console()
 
 def run_api_server(host: str, port: int):
     """Run the FastAPI server using Uvicorn."""
@@ -19,7 +22,7 @@ def run_api_server(host: str, port: int):
 
 async def async_cli(model_name: str):
     """An asynchronous command-line interface for the agent."""
-    print(f"Welcome to Nexus Prime CLI! Using model: {model_name}\nType 'exit' or 'quit' to stop.")
+    console.print(Panel(f"Welcome to Nexus Prime CLI! Using model: {model_name}\nType 'exit' or 'quit' to stop.", style="bold green"))
     memory = VectorMemory()
     agent = AgentLoop(model_name=model_name, memory=memory)
     
@@ -35,13 +38,13 @@ async def async_cli(model_name: str):
                 continue
             
             if user_input.lower() in ['exit', 'quit']:
-                print("Exiting CLI...")
+                console.print("[yellow]Exiting CLI...[/yellow]")
                 break
                 
-            print("Processing...")
+            console.print("[cyan]Processing...[/cyan]")
             # AgentLoop.run is synchronous, run it in executor
             result = await loop.run_in_executor(None, agent.run, user_input)
-            print(f"\nAgent: {result}")
+            console.print(Panel(f"Agent: {result}", style="bold blue"))
             
         except EOFError:
             break
@@ -49,7 +52,7 @@ async def async_cli(model_name: str):
             break
         except Exception as e:
             logger.error(f"Error in CLI: {e}")
-            print(f"Error: {e}")
+            console.print(Panel(f"Error: {e}", style="bold red", title="Security / System Exception"))
 
 async def main():
     parser = argparse.ArgumentParser(description="Nexus Prime Agent System")

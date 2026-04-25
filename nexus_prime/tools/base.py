@@ -9,7 +9,7 @@ class BaseTool(ABC):
     description: str
 
     @abstractmethod
-    def execute(self, **kwargs: Any) -> Any:
+    def execute(self, *args: Any, **kwargs: Any) -> Any:
         """
         Execute the tool with the given arguments.
         """
