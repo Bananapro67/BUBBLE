@@ -4,8 +4,11 @@ import logging
 import sys
 import threading
 import uvicorn
+import questionary
+import os
 from rich.console import Console
 from rich.panel import Panel
+from rich.prompt import Confirm
 
 from nexus_prime.core.agent_loop import AgentLoop
 from nexus_prime.core.proactive import create_default_scheduler
@@ -15,6 +18,46 @@ from nexus_prime.api.server import app
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 console = Console()
+
+def run_onboarding():
+    """Run the TUI onboarding wizard."""
+    if os.path.exists(".onboarding_complete"):
+        return
+        
+    console.print(Panel("[bold cyan]Welcome to Nexus-Prime Omni-Skill Setup[/bold cyan]\nConfigure your agent's capabilities below.", border_style="cyan"))
+    
+    # Omni-Skill categories
+    skills = questionary.checkbox(
+        "Select the Omni-Skill tools to enable:",
+        choices=[
+            questionary.Separator("--- Category A: Software Development & DevOps ---"),
+            questionary.Choice("GitHub Ops (github_ops.py) - # TODO: User must set GITHUB_TOKEN in .env", checked=True),
+            questionary.Choice("Code Analysis (code_analysis.py)", checked=True),
+            questionary.Choice("Automated QA (automated_qa.py)", checked=True),
+            questionary.Choice("Terminal Control (terminal_control.py)", checked=True),
+            questionary.Separator("--- Category B: Research & Knowledge Management ---"),
+            questionary.Choice("Web Search Pro (web_search_pro.py)"),
+            questionary.Choice("ArXiv Search (arxiv_search.py)"),
+            questionary.Choice("Session Memory (session_memory.py)"),
+            questionary.Separator("--- Category C: Productivity & Communication ---"),
+            questionary.Choice("Google Workspace (google_workspace.py) - # TODO: Set GOOGLE_CREDENTIALS in .env"),
+            questionary.Choice("Email Triage (email_triage.py)"),
+            questionary.Choice("Linear Integration (linear_integration.py) - # TODO: Set LINEAR_API_KEY in .env"),
+            questionary.Choice("Telephony Ops (telephony_ops.py) - # TODO: Set TWILIO_ACCOUNT_SID in .env"),
+            questionary.Separator("--- Category D: Creative & Media ---"),
+            questionary.Choice("Diagramming (diagramming.py)"),
+            questionary.Choice("YouTube Ops (youtube_ops.py)")
+        ]
+    ).ask()
+    
+    if skills is None:
+        console.print("[red]Onboarding cancelled. Exiting.[/red]")
+        sys.exit(0)
+        
+    console.print(f"[green]Selected skills:[/green] {', '.join(skills)}")
+    
+    with open(".onboarding_complete", "w") as f:
+        f.write("done")
 
 def run_api_server(host: str, port: int):
     """Run the FastAPI server using Uvicorn."""
@@ -63,6 +106,9 @@ async def main():
     parser.add_argument("--model", type=str, default="gpt-4o", help="LLM model name to use (e.g. nvidia_nim/meta/llama-3.1-70b-instruct)")
     
     args = parser.parse_args()
+    
+    # Run TUI Onboarding
+    run_onboarding()
     
     # Start the background daemon
     scheduler = None
