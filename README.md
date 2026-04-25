@@ -1,75 +1,84 @@
 # Nexus Prime
 
-Nexus Prime is a robust, modular backend architecture designed for building scalable APIs, integrating specialized tool-driven workflows, and managing complex business logic.
+Nexus Prime is a robust, modular autonomous AI agent designed for proactive background execution, long-term memory synthesis, and self-correcting task execution. It moves beyond simple reactive chat into true proactive autonomy.
 
 ## Architecture
 
 The repository is organized into distinct, decoupled components to promote maintainability and scalability:
 
-- **`nexus_prime/core/`**: The foundation of the system. This directory houses the core business logic, domain models, foundational shared utilities, and global configurations.
-- **`nexus_prime/tools/`**: A dedicated module for specialized, independent tools and external integrations. These tools are designed to be orchestrated by either the core system or directly accessed via the API.
-- **`nexus_prime/api/`**: The presentation layer. This typically contains API endpoints (e.g., RESTful routes or GraphQL resolvers) that expose the underlying core functionality and tools to clients.
-- **`tests/`**: A comprehensive test suite containing unit, integration, and end-to-end tests to ensure system reliability and prevent regressions.
+- **`nexus_prime/core/`**: The foundation of the system. This directory houses the core agent loop, memory systems (ChromaDB and SQLite), and proactive background daemons.
+- **`nexus_prime/tools/`**: A dynamic tool registry. Drop a Python tool in here, and the agent automatically learns how to use it.
+- **`nexus_prime/api/`**: The presentation layer, containing FastAPI endpoints to expose the underlying agent functionality.
+- **`nexus_prime/adapters/`**: Integrations and messaging channels (e.g., Telegram, Discord).
+- **`tests/`**: A comprehensive test suite containing unit and integration tests.
 
 ## Setup Instructions
 
+We provide a seamless "one-liner" installation process and a beautiful TUI (Terminal User Interface) wizard to guide you through your first setup.
+
 ### 1. Prerequisites
-- Python 3.9 or higher
+- Python 3.11 or higher
 - `git`
 
-### 2. Clone the Repository (Local Setup)
-If you are running this locally, clone the repository:
-```bash
-git clone <repository_url>
-cd BUBBLE
-```
-*(Note: If you are using GitHub Codespaces, the repository is already cloned and you can skip this step.)*
+### 2. Installation Methods
 
-### 3. Environment Setup
-Create and activate a virtual environment:
+Choose the one-liner installation method that best fits your environment. These scripts will automatically detect your OS, clone the repository, set up a virtual environment, install dependencies, and launch the TUI Wizard.
+
+#### Method A: macOS / Linux (via `curl`)
 ```bash
-python -m venv venv
-source venv/bin/activate  # On Windows, use `venv\Scripts\activate`
+curl -sL https://raw.githubusercontent.com/Bananapro67/BUBBLE/main/scripts/setup.sh | bash
 ```
 
-### 4. Install Dependencies
-Install the required packages defined in the requirements file:
+#### Method B: Windows / WSL2 (via PowerShell)
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/Bananapro67/BUBBLE/main/scripts/setup.ps1 | iex"
+```
+
+#### Method C: NPM Global Wrapper (Requires Node.js)
 ```bash
+git clone https://github.com/Bananapro67/BUBBLE.git nexus-prime
+cd nexus-prime
+npm install -g .
+nexus-prime
+```
+
+### 3. The TUI Onboarding Wizard
+
+On your very first run (or via the installation scripts above), Nexus Prime will launch a high-fidelity TUI wizard. This wizard will guide you through:
+1. **Bootstrap & Detection**: Automatically checking your OS and dependencies.
+2. **Security Compact**: A mandatory review of the risks of running an autonomous agent with file system access.
+3. **API Selection**: Securely selecting and configuring your LLM provider (e.g., OpenAI, Anthropic, NVIDIA NIM, vLLM).
+4. **Messaging Channels**: Setting up Telegram, Discord, or other integrations.
+5. **Skills Onboarding**: Enabling specific capabilities (e.g., Web Search, System Ops, GitHub Ops).
+
+### 4. Manual Setup (For Developers / GitHub Codespaces)
+
+If you prefer to set up the environment manually, or if you are running inside a pre-cloned **GitHub Codespace**:
+
+```bash
+# Setup Virtual Environment
+python3 -m venv venv
+source venv/bin/activate
+
+# Install Dependencies
 pip install -r requirements.txt
+
+# Start the Application (will trigger the TUI Wizard if .env is missing)
+PYTHONPATH=. python nexus_prime/main.py
 ```
 
-### 5. Configuration & LLM Providers
-Copy the example environment configuration file:
-```bash
-cp .env.example .env
-```
-
-**Configuring the LLM (e.g., NVIDIA NIM, OpenAI, etc.):**
+### 5. Configuring LLM Providers (e.g., NVIDIA NIM)
 Nexus Prime uses `litellm` under the hood, which supports multiple providers.
-If you are using an **NVIDIA NIM API Key**, add it to your `.env` file or export it directly:
+If you are using an **NVIDIA NIM API Key**, ensure it is added to your `.env` file (the TUI Wizard can do this for you) or export it directly:
 ```bash
 export NVIDIA_NIM_API_KEY="your_nvidia_api_key_here"
 ```
-You can then instantiate the agent with an NVIDIA model, for example: `AgentLoop(model_name="nvidia_nim/meta/llama-3.1-70b-instruct")`.
-
-### 6. Running the Application
-Nexus Prime combines an asynchronous CLI, a background daemon, and a FastAPI server. Start the complete system by running:
-```bash
-PYTHONPATH=. python nexus_prime/main.py
-```
-To run it with an NVIDIA NIM model:
+You can then start the agent specifying the model:
 ```bash
 PYTHONPATH=. python nexus_prime/main.py --model "nvidia_nim/meta/llama-3.1-70b-instruct"
 ```
 
-This will:
-- Start the interactive Agent CLI in your terminal.
-- Run the FastAPI server on `http://127.0.0.1:8000` (in the background).
-- Start the proactive daemon (e.g., Daily Synthesis tasks).
-
-*(Note: You can pass `--no-api` or `--no-daemon` to disable specific components).*
-
-### 7. Running Tests
+### 6. Running Tests
 Execute the test suite using `pytest`:
 ```bash
 PYTHONPATH=. pytest
