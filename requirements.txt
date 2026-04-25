@@ -11,3 +11,6 @@ PyGithub
 litellm
 apscheduler
 httpx
+rich
+questionary
+pyyaml

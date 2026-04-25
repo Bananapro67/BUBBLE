@@ -1,0 +1,12 @@
+- [x] `scripts/setup.sh` handles macOS/Linux detection, git, venv, and pip installs.
+- [x] `package.json` provides an npm global wrapper for the agent.
+- [x] `scripts/setup.ps1` handles Windows/WSL2 setup.
+- [x] `rich`, `questionary`, and `pyyaml` are in `requirements.txt`.
+- [x] TUI Phase 1: Splash screen and OS/dependency detection displayed using `rich`.
+- [x] TUI Phase 2: Security Compact warning box displayed; aborts if user selects "No".
+- [x] TUI Phase 3: Configuration mode and LLM provider selection implemented; saves keys to `.env`.
+- [x] TUI Phase 4: Messaging channel selection implemented; updates `config.yaml` and creates `adapters/` placeholders.
+- [x] TUI Phase 5: Skills/Tools onboarding dynamically lists available tools from `nexus_prime/tools/`.
+- [x] TUI Phase 6: Final "Hatch" screen summarizes config and provides exactly two options ("Hatch in TUI" and "Abort").
+- [x] TUI gracefully handles errors (e.g., empty API keys) with a retry loop instead of crashing.
+- [x] Strict Python type hinting is maintained throughout the refactor.

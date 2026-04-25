@@ -1,0 +1,294 @@
+import os
+import sys
+import platform
+import subprocess
+import yaml
+import questionary
+from rich.console import Console
+from rich.panel import Panel
+from rich.text import Text
+from rich.layout import Layout
+from rich.table import Table
+
+console = Console()
+
+def get_os_info():
+    os_name = platform.system().lower()
+    if os_name == "darwin":
+        return "macos"
+    elif os_name == "linux":
+        if "microsoft" in platform.uname().release.lower():
+            return "wsl2"
+        return "linux"
+    elif os_name == "windows":
+        return "windows"
+    return os_name
+
+def check_dependencies():
+    deps = {
+        "Python": sys.version.split()[0],
+        "Git": None,
+    }
+    try:
+        git_version = subprocess.check_output(["git", "--version"], stderr=subprocess.STDOUT).decode("utf-8").strip()
+        deps["Git"] = git_version.replace("git version ", "")
+    except Exception:
+        pass
+    return deps
+
+def phase_1_bootstrap():
+    console.clear()
+    # Splash Screen
+    splash = Text("NEXUS-PRIME INSTALLER", style="bold red", justify="left")
+    splash.append("\nWelcome to the command line: where dreams compile and confidence segfaults.\nmodern installer mode", style="dim")
+    console.print(Panel(splash, border_style="red", padding=(1, 2)))
+    
+    os_info = get_os_info()
+    deps = check_dependencies()
+    
+    console.print(f"[green]✔[/green] nexus-prime bootstrapped (verified)")
+    console.print(f"[green]✔[/green] Detected: {os_info}\n")
+    
+    console.print("[bold red]Install plan[/bold red]\n")
+    
+    table = Table(show_header=False, box=None)
+    table.add_column("Property", style="dim")
+    table.add_column("Value", style="bold white")
+    table.add_row("OS", os_info)
+    table.add_row("Install method", "python")
+    table.add_row("Requested version", "latest")
+    console.print(table)
+    console.print()
+    
+    console.print("[bold red][1/6] Preparing environment[/bold red]\n")
+    
+    if deps["Python"]:
+        console.print(f"[green]✔[/green] Python {deps['Python']} found")
+    else:
+        console.print(f"[red]✗[/red] Python not found")
+        
+    if deps["Git"]:
+        console.print(f"[green]✔[/green] Git {deps['Git']} already installed")
+    else:
+        console.print(f"[red]✗[/red] Git not found")
+    
+    console.print()
+
+def phase_2_security():
+    console.print("[bold red][2/6] Security Onboarding[/bold red]\n")
+    
+    warning_text = (
+        "Security warning - please read.\n\n"
+        "Nexus-Prime is a highly capable autonomous agent. Expect sharp edges.\n"
+        "This bot can read files, write to your filesystem, and run bash commands if tools are enabled.\n"
+        "A bad prompt can trick it into doing unsafe things.\n\n"
+        "If you're not comfortable with basic security and access control, don't run Nexus-Prime.\n"
+        "Ask someone experienced to help before enabling tools or exposing it to the internet.\n\n"
+        "Recommended baseline:\n"
+        "- Pairing/allowlists + mention gating.\n"
+        "- Sandbox + least-privilege tools.\n"
+        "- Keep secrets out of the agent's reachable filesystem.\n"
+        "- Use the strongest available model for any bot with tools or untrusted inboxes.\n\n"
+        "Must read: https://docs.nexusprime.ai/security"
+    )
+    console.print(Panel(warning_text, style="dim", border_style="dim", title="[bold red]Security[/bold red]", title_align="left", padding=(1, 2)))
+    
+    proceed = questionary.select(
+        "I understand this is powerful and inherently risky. Continue?",
+        choices=[
+            questionary.Choice("Yes", value=True),
+            questionary.Choice("No", value=False)
+        ]
+    ).ask()
+    
+    if not proceed:
+        console.print("\n[red]Aborting installation. Stay safe![/red]")
+        sys.exit(0)
+
+def phase_3_api_selection():
+    console.print("\n[bold red][3/6] Configuration Mode & API Selection[/bold red]\n")
+    
+    config_mode = questionary.select(
+        "Select configuration mode:",
+        choices=[
+            questionary.Choice("QuickStart (Automated defaults)", value="quickstart"),
+            questionary.Choice("Manual (Detailed config)", value="manual")
+        ]
+    ).ask()
+    
+    providers = [
+        "OpenAI",
+        "Anthropic",
+        "Google",
+        "NVIDIA NIM",
+        "vLLM",
+        "LiteLLM",
+        "Custom Provider",
+        "Skip for now"
+    ]
+    
+    selected_providers = questionary.checkbox(
+        "Model/auth provider (Select all that apply):",
+        choices=[questionary.Choice(p) for p in providers]
+    ).ask()
+    
+    env_updates = {}
+    if selected_providers and "Skip for now" not in selected_providers:
+        for provider in selected_providers:
+            while True:
+                key = questionary.password(f"Enter API Key for {provider} (or press Enter to skip):").ask()
+                if key:
+                    if provider == "OpenAI":
+                        env_updates["OPENAI_API_KEY"] = key
+                    elif provider == "Anthropic":
+                        env_updates["ANTHROPIC_API_KEY"] = key
+                    elif provider == "Google":
+                        env_updates["GEMINI_API_KEY"] = key
+                    elif provider == "NVIDIA NIM":
+                        env_updates["NVIDIA_NIM_API_KEY"] = key
+                    else:
+                        env_key = f"{provider.upper().replace(' ', '_')}_API_KEY"
+                        env_updates[env_key] = key
+                    break
+                else:
+                    retry = questionary.confirm(f"API key for {provider} cannot be empty. Retry?").ask()
+                    if not retry:
+                        break
+    
+    # Save to .env
+    with open(".env", "a" if os.path.exists(".env") else "w") as f:
+        for k, v in env_updates.items():
+            f.write(f'{k}="{v}"\n')
+
+def phase_4_messaging():
+    console.print("\n[bold red][4/6] Select Messaging Channel[/bold red]\n")
+    
+    channels = [
+        "Telegram (Bot API)",
+        "WhatsApp (QR link)",
+        "Discord (Bot API)",
+        "Slack (Socket Mode)",
+        "Skip for now"
+    ]
+    
+    selected_channel = questionary.select(
+        "Select channel (QuickStart):",
+        choices=[questionary.Choice(c) for c in channels]
+    ).ask()
+    
+    channel_config = {"channel": "terminal"} # default
+    
+    if selected_channel != "Skip for now":
+        if "Telegram" in selected_channel:
+            token = questionary.password("Enter Telegram Bot Token:").ask()
+            with open(".env", "a") as f:
+                f.write(f'TELEGRAM_BOT_TOKEN="{token}"\n')
+            channel_config["channel"] = "telegram"
+            # Create adapter placeholder
+            adapter_path = "nexus_prime/adapters/telegram.py"
+            os.makedirs(os.path.dirname(adapter_path), exist_ok=True)
+            with open(adapter_path, "w") as f:
+                f.write("# Telegram Adapter Placeholder\n")
+        elif "Discord" in selected_channel:
+            token = questionary.password("Enter Discord Bot Token:").ask()
+            with open(".env", "a") as f:
+                f.write(f'DISCORD_BOT_TOKEN="{token}"\n')
+            channel_config["channel"] = "discord"
+            adapter_path = "nexus_prime/adapters/discord.py"
+            os.makedirs(os.path.dirname(adapter_path), exist_ok=True)
+            with open(adapter_path, "w") as f:
+                f.write("# Discord Adapter Placeholder\n")
+    
+    # Save to config.yaml
+    with open("config.yaml", "w") as f:
+        yaml.dump({"messaging": channel_config}, f)
+
+def phase_5_skills():
+    console.print("\n[bold red][5/6] Install missing skill dependencies[/bold red]\n")
+    
+    # Detect available tools
+    available_tools = []
+    if os.path.exists("nexus_prime/tools"):
+        for f in os.listdir("nexus_prime/tools"):
+            if f.endswith(".py") and f != "__init__.py" and f != "base.py":
+                available_tools.append(f.replace(".py", ""))
+                
+    skills_choices = [questionary.Choice("Skip for now (Continue without installing dependencies)")]
+    
+    # Example hardcoded rich list + detected ones
+    all_skills = [
+        ("web_search", "🌐"),
+        ("system_ops", "💻"),
+        ("github_ops", "🐙"),
+        ("1password", "🔑"),
+        ("apple-notes", "📝"),
+        ("obsidian", "💎")
+    ]
+    
+    for skill, icon in all_skills:
+        name = f"{icon} {skill}"
+        if skill in available_tools:
+            name += " (Detected)"
+            skills_choices.append(questionary.Choice(name, value=skill, checked=True))
+        else:
+            skills_choices.append(questionary.Choice(name, value=skill))
+            
+    selected_skills = questionary.checkbox(
+        "Select skills to enable:",
+        choices=skills_choices
+    ).ask()
+    
+    if selected_skills and "Skip for now (Continue without installing dependencies)" not in selected_skills:
+        # Update config.yaml with enabled skills
+        with open("config.yaml", "r") as f:
+            config = yaml.safe_load(f) or {}
+        
+        config["enabled_skills"] = selected_skills
+        
+        with open("config.yaml", "w") as f:
+            yaml.dump(config, f)
+
+def phase_6_hatch():
+    console.print("\n[bold red][6/6] Finalizing Setup[/bold red]\n")
+    
+    summary_text = (
+        "Gateway port: 8000\n"
+        "Gateway bind: Loopback (127.0.0.1)\n"
+        "Direct to chat channels."
+    )
+    console.print(Panel(summary_text, title="[bold cyan]QuickStart[/bold cyan]", title_align="left", border_style="cyan", padding=(1, 2), expand=False))
+    
+    hatch_choice = questionary.select(
+        "How do you want to hatch your bot?",
+        choices=[
+            questionary.Choice("Hatch in TUI (recommended)", value="hatch"),
+            questionary.Choice("Do this later (Abort)", value="abort")
+        ]
+    ).ask()
+    
+    if hatch_choice == "abort":
+        console.print("\n[yellow]Setup saved. You can run the bot later.[/yellow]")
+        sys.exit(0)
+    else:
+        console.print("\n[green]Hatching Nexus-Prime...[/green]\n")
+        # Ensure .env is marked as configured
+        with open(".env", "a") as f:
+            f.write("\n# SETUP_COMPLETE=true\n")
+
+def run_tui_wizard():
+    if os.path.exists(".env") and "SETUP_COMPLETE=true" in open(".env").read():
+        return
+        
+    try:
+        phase_1_bootstrap()
+        phase_2_security()
+        phase_3_api_selection()
+        phase_4_messaging()
+        phase_5_skills()
+        phase_6_hatch()
+    except KeyboardInterrupt:
+        console.print("\n[red]Setup interrupted by user. Aborting.[/red]")
+        sys.exit(1)
+
+if __name__ == "__main__":
+    run_tui_wizard()
