@@ -32,8 +32,8 @@
   - [x] SubTask 6.3: Provide a CLI interface in `main.py` for immediate testing.
   - [x] SubTask 6.4: Write basic unit tests using `pytest` for `memory.py` and the `tools/` functions to ensure reliability.
 
-- [ ] Task 7: Version Control Checkpoint
-  - [ ] SubTask 7.1: Perform `git add .`, `git commit -m "Initial commit: Nexus-Prime core architecture and autonomous loop"`, and push to the configured remote repository.
+- [x] Task 7: Version Control Checkpoint
+  - [x] SubTask 7.1: Perform `git add .`, `git commit -m "Initial commit: Nexus-Prime core architecture and autonomous loop"`, and push to the configured remote repository.
 
 # Task Dependencies
 - Task 2 depends on Task 1
