@@ -5,6 +5,9 @@ from .github_ops import GithubOpsTool
 from .code_analysis import CodeAnalysisTool
 from .automated_qa import AutomatedQATool
 from .terminal_control import TerminalControlTool
+from .web_search_pro import WebSearchProTool
+from .arxiv_search import ArxivSearchTool
+from .session_memory import SessionMemoryTool
 
 __all__ = [
     "BaseTool",
@@ -18,7 +21,10 @@ __all__ = [
     "GithubOpsTool",
     "CodeAnalysisTool",
     "AutomatedQATool",
-    "TerminalControlTool"
+    "TerminalControlTool",
+    "WebSearchProTool",
+    "ArxivSearchTool",
+    "SessionMemoryTool"
 ]
 
 

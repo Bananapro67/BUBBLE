@@ -1,0 +1,6 @@
+- [x] `web_search_pro.py` is implemented and fetches/parses live internet information without requiring an explicit consent prompt.
+- [x] `arxiv_search.py` is implemented, sources academic papers from arXiv, and synthesizes data without an explicit consent prompt.
+- [x] `session_memory.py` is implemented, searches ChromaDB and SQLite for past conversations, and recalls context without an explicit consent prompt.
+- [x] All new tools securely load any required credentials via `os.getenv()`.
+- [x] Strict type hinting and schemas are maintained for all Batch 2 tools.
+- [x] All new tools are correctly registered and exported in `tools/__init__.py`.
