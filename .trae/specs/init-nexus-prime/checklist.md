@@ -1,0 +1,13 @@
+- [ ] Directory structure is created exactly as specified (`nexus_prime/core`, `nexus_prime/tools`, `nexus_prime/api`).
+- [ ] `README.md`, `requirements.txt`, `.gitignore`, and `.env.example` are present and correctly populated.
+- [ ] `VectorMemory` (ChromaDB) and `StateMemory` (SQLite) are implemented and functional.
+- [ ] Tool registry automatically loads tools dynamically from the `tools/` directory.
+- [ ] `web_search` and `system_ops` tools are fully functional with appropriate error handling.
+- [ ] The cognitive loop correctly queries memory, selects tools, and evaluates results.
+- [ ] Self-correction logic successfully retries failed tool executions up to 3 times.
+- [ ] Proactive daemon runs in the background and is configured to execute the "Daily Synthesis" task.
+- [ ] FastAPI server runs concurrently with the background daemon to handle webhooks/API requests.
+- [ ] CLI interface allows direct interaction with the agent.
+- [ ] All Python code includes strict type hinting (`->`, `Optional`, `Dict`, etc.).
+- [ ] Every external API call or local system operation has `try/except` blocks with graceful degradation and logging.
+- [ ] Initial Git commit is created and pushed successfully.
