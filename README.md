@@ -17,15 +17,16 @@ The repository is organized into distinct, decoupled components to promote maint
 - Python 3.9 or higher
 - `git`
 
-### 2. Clone the Repository
-Clone the repository to your local machine:
+### 2. Clone the Repository (Local Setup)
+If you are running this locally, clone the repository:
 ```bash
 git clone <repository_url>
-cd nexus_prime
+cd BUBBLE
 ```
+*(Note: If you are using GitHub Codespaces, the repository is already cloned and you can skip this step.)*
 
 ### 3. Environment Setup
-It is highly recommended to use a virtual environment to manage dependencies securely. Create and activate it:
+Create and activate a virtual environment:
 ```bash
 python -m venv venv
 source venv/bin/activate  # On Windows, use `venv\Scripts\activate`
@@ -37,20 +38,39 @@ Install the required packages defined in the requirements file:
 pip install -r requirements.txt
 ```
 
-### 5. Configuration
-Copy the example environment configuration file and adjust the values as necessary for your setup:
+### 5. Configuration & LLM Providers
+Copy the example environment configuration file:
 ```bash
 cp .env.example .env
 ```
 
-### 6. Running the Application
-Assuming a standard FastAPI setup using Uvicorn, you can start the development server using:
+**Configuring the LLM (e.g., NVIDIA NIM, OpenAI, etc.):**
+Nexus Prime uses `litellm` under the hood, which supports multiple providers.
+If you are using an **NVIDIA NIM API Key**, add it to your `.env` file or export it directly:
 ```bash
-uvicorn nexus_prime.api.main:app --reload --host 0.0.0.0 --port 8000
+export NVIDIA_NIM_API_KEY="your_nvidia_api_key_here"
 ```
+You can then instantiate the agent with an NVIDIA model, for example: `AgentLoop(model_name="nvidia_nim/meta/llama-3.1-70b-instruct")`.
+
+### 6. Running the Application
+Nexus Prime combines an asynchronous CLI, a background daemon, and a FastAPI server. Start the complete system by running:
+```bash
+PYTHONPATH=. python nexus_prime/main.py
+```
+To run it with an NVIDIA NIM model:
+```bash
+PYTHONPATH=. python nexus_prime/main.py --model "nvidia_nim/meta/llama-3.1-70b-instruct"
+```
+
+This will:
+- Start the interactive Agent CLI in your terminal.
+- Run the FastAPI server on `http://127.0.0.1:8000` (in the background).
+- Start the proactive daemon (e.g., Daily Synthesis tasks).
+
+*(Note: You can pass `--no-api` or `--no-daemon` to disable specific components).*
 
 ### 7. Running Tests
 Execute the test suite using `pytest`:
 ```bash
-pytest
+PYTHONPATH=. pytest
 ```

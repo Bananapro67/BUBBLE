@@ -17,11 +17,11 @@ def run_api_server(host: str, port: int):
     """Run the FastAPI server using Uvicorn."""
     uvicorn.run(app, host=host, port=port, log_level="warning")
 
-async def async_cli():
+async def async_cli(model_name: str):
     """An asynchronous command-line interface for the agent."""
-    print("Welcome to Nexus Prime CLI! Type 'exit' or 'quit' to stop.")
+    print(f"Welcome to Nexus Prime CLI! Using model: {model_name}\nType 'exit' or 'quit' to stop.")
     memory = VectorMemory()
-    agent = AgentLoop(memory=memory)
+    agent = AgentLoop(model_name=model_name, memory=memory)
     
     loop = asyncio.get_running_loop()
     
@@ -57,6 +57,7 @@ async def main():
     parser.add_argument("--port", type=int, default=8000, help="API server port")
     parser.add_argument("--no-api", action="store_true", help="Disable API server")
     parser.add_argument("--no-daemon", action="store_true", help="Disable background daemon")
+    parser.add_argument("--model", type=str, default="gpt-4o", help="LLM model name to use (e.g. nvidia_nim/meta/llama-3.1-70b-instruct)")
     
     args = parser.parse_args()
     
@@ -80,7 +81,7 @@ async def main():
         
     try:
         # Run the async CLI
-        await async_cli()
+        await async_cli(model_name=args.model)
     finally:
         if scheduler:
             logger.info("Stopping background daemon...")
