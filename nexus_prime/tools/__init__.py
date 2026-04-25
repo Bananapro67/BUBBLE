@@ -12,6 +12,8 @@ from .google_workspace import GoogleWorkspaceTool
 from .email_triage import EmailTriageTool
 from .linear_integration import LinearIntegrationTool
 from .telephony_ops import TelephonyOpsTool
+from .diagramming import DiagrammingTool
+from .youtube_ops import YouTubeOpsTool
 
 __all__ = [
     "BaseTool",
@@ -32,7 +34,9 @@ __all__ = [
     "GoogleWorkspaceTool",
     "EmailTriageTool",
     "LinearIntegrationTool",
-    "TelephonyOpsTool"
+    "TelephonyOpsTool",
+    "DiagrammingTool",
+    "YouTubeOpsTool"
 ]
 
 

@@ -1,0 +1,5 @@
+- [x] `diagramming.py` is implemented and prompts for `[Y/n]` consent before saving diagram files to disk.
+- [x] `youtube_ops.py` is implemented and fetches/parses video transcripts without requiring an explicit consent prompt.
+- [x] All new tools securely load any required credentials via `os.getenv()`.
+- [x] Strict type hinting and schemas are maintained for all Batch 4 tools.
+- [x] All new tools are correctly registered and exported in `tools/__init__.py`.
