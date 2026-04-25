@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+pydantic
+pydantic-settings
+python-dotenv
+pytest
+pytest-asyncio
+chromadb
+ddgs
+PyGithub
+litellm
+apscheduler
+httpx

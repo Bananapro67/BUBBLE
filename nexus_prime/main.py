@@ -1,0 +1,94 @@
+import asyncio
+import argparse
+import logging
+import sys
+import threading
+import uvicorn
+
+from nexus_prime.core.agent_loop import AgentLoop
+from nexus_prime.core.proactive import create_default_scheduler
+from nexus_prime.core.memory import VectorMemory
+from nexus_prime.api.server import app
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
+
+def run_api_server(host: str, port: int):
+    """Run the FastAPI server using Uvicorn."""
+    uvicorn.run(app, host=host, port=port, log_level="warning")
+
+async def async_cli():
+    """An asynchronous command-line interface for the agent."""
+    print("Welcome to Nexus Prime CLI! Type 'exit' or 'quit' to stop.")
+    memory = VectorMemory()
+    agent = AgentLoop(memory=memory)
+    
+    loop = asyncio.get_running_loop()
+    
+    while True:
+        try:
+            # Run input() in a thread to avoid blocking the asyncio event loop
+            user_input = await loop.run_in_executor(None, input, "\nNexus Prime> ")
+            user_input = user_input.strip()
+            
+            if not user_input:
+                continue
+            
+            if user_input.lower() in ['exit', 'quit']:
+                print("Exiting CLI...")
+                break
+                
+            print("Processing...")
+            # AgentLoop.run is synchronous, run it in executor
+            result = await loop.run_in_executor(None, agent.run, user_input)
+            print(f"\nAgent: {result}")
+            
+        except EOFError:
+            break
+        except KeyboardInterrupt:
+            break
+        except Exception as e:
+            logger.error(f"Error in CLI: {e}")
+            print(f"Error: {e}")
+
+async def main():
+    parser = argparse.ArgumentParser(description="Nexus Prime Agent System")
+    parser.add_argument("--host", type=str, default="127.0.0.1", help="API server host")
+    parser.add_argument("--port", type=int, default=8000, help="API server port")
+    parser.add_argument("--no-api", action="store_true", help="Disable API server")
+    parser.add_argument("--no-daemon", action="store_true", help="Disable background daemon")
+    
+    args = parser.parse_args()
+    
+    # Start the background daemon
+    scheduler = None
+    if not args.no_daemon:
+        logger.info("Starting background daemon...")
+        scheduler = create_default_scheduler()
+        scheduler.start()
+        
+    # Start the API server in a separate thread
+    api_thread = None
+    if not args.no_api:
+        logger.info(f"Starting API server on {args.host}:{args.port}...")
+        api_thread = threading.Thread(
+            target=run_api_server, 
+            args=(args.host, args.port), 
+            daemon=True
+        )
+        api_thread.start()
+        
+    try:
+        # Run the async CLI
+        await async_cli()
+    finally:
+        if scheduler:
+            logger.info("Stopping background daemon...")
+            scheduler.stop()
+        # API thread is daemon=True, so it will exit when the main thread exits
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        logger.info("Interrupted by user, shutting down.")
