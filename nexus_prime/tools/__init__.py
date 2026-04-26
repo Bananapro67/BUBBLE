@@ -2,6 +2,7 @@ from .base import BaseTool, ToolRegistry, registry, register_tool
 from .web_search import WebSearchTool
 from .system_ops import FileReadTool, FileWriteTool, BashExecuteTool
 from .github_ops import GithubOpsTool
+from .unified_adapter import UnifiedAdapterTool, load_unified_adapters
 
 __all__ = [
     "BaseTool",
@@ -12,5 +13,7 @@ __all__ = [
     "FileReadTool",
     "FileWriteTool",
     "BashExecuteTool",
-    "GithubOpsTool"
+    "GithubOpsTool",
+    "UnifiedAdapterTool",
+    "load_unified_adapters"
 ]

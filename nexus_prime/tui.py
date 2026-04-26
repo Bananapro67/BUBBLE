@@ -287,47 +287,69 @@ def phase_4_messaging():
     with open("config.yaml", "w") as f:
         yaml.dump(config, f)
 
-def phase_5_skills():
-    console.print("\n[bold red][5/6] Install missing skill dependencies[/bold red]\n")
+def phase_5_app_store():
+    console.print("\n[bold red][5/6] App Store Integrations[/bold red]\n")
     
-    # Detect available tools
-    available_tools = []
-    if os.path.exists("nexus_prime/tools"):
-        for f in os.listdir("nexus_prime/tools"):
-            if f.endswith(".py") and f != "__init__.py" and f != "base.py":
-                available_tools.append(f.replace(".py", ""))
-                
-    skills_choices = [questionary.Choice("Skip for now (Continue without installing dependencies)")]
+    categories = {
+        "Productivity": [
+            ("Notion", "📓"),
+            ("Google Drive", "📁"),
+            ("Jira", "🎫")
+        ],
+        "Communication": [
+            ("Slack", "💬"),
+            ("Discord", "🎮"),
+            ("Telegram", "✈️")
+        ],
+        "DevOps": [
+            ("GitHub", "🐙"),
+            ("GitLab", "🦊"),
+            ("Docker", "🐳")
+        ],
+        "System & Utilities": [
+            ("web_search", "🌐"),
+            ("system_ops", "💻"),
+            ("1password", "🔑"),
+            ("apple-notes", "📝"),
+            ("obsidian", "💎")
+        ]
+    }
     
-    # Example hardcoded rich list + detected ones
-    all_skills = [
-        ("web_search", "🌐"),
-        ("system_ops", "💻"),
-        ("github_ops", "🐙"),
-        ("1password", "🔑"),
-        ("apple-notes", "📝"),
-        ("obsidian", "💎")
-    ]
+    choices = [questionary.Choice("Skip for now (Continue without enabling apps)", value="Skip")]
     
-    for skill, icon in all_skills:
-        name = f"{icon} {skill}"
-        if skill in available_tools:
-            name += " (Detected)"
-            skills_choices.append(questionary.Choice(name, value=skill, checked=True))
-        else:
-            skills_choices.append(questionary.Choice(name, value=skill))
+    for category, apps in categories.items():
+        choices.append(questionary.Separator(f"\n--- {category} ---"))
+        for app, icon in apps:
+            name = f"{icon} {app}"
+            choices.append(questionary.Choice(name, value=app))
             
-    selected_skills = questionary.checkbox(
-        "Select skills to enable:",
-        choices=skills_choices
+    selected_apps = questionary.checkbox(
+        "Select apps to enable:",
+        choices=choices
     ).ask()
     
-    if selected_skills and "Skip for now (Continue without installing dependencies)" not in selected_skills:
-        # Update config.yaml with enabled skills
-        with open("config.yaml", "r") as f:
-            config = yaml.safe_load(f) or {}
+    if selected_apps and "Skip" not in selected_apps:
+        from nexus_prime.core.auth_vault import AuthVault
+        vault = AuthVault()
         
-        config["enabled_skills"] = selected_skills
+        enabled_apps = []
+        for app in selected_apps:
+            key = questionary.password(f"Enter API Key / Token for {app} (or press Enter to skip):").ask()
+            if key:
+                vault.save(app.lower(), key)
+                enabled_apps.append(app)
+                console.print(f"[green]✔[/green] Saved credentials for {app} in AuthVault.")
+            else:
+                console.print(f"[yellow]⚠[/yellow] Skipped credentials for {app}.")
+                
+        # Update config.yaml with enabled apps
+        if os.path.exists("config.yaml"):
+            with open("config.yaml", "r") as f:
+                config = yaml.safe_load(f) or {}
+        else:
+            config = {}
+            
+        config["apps"] = enabled_apps
         
         with open("config.yaml", "w") as f:
             yaml.dump(config, f)
@@ -368,7 +390,7 @@ def run_tui_wizard():
         phase_2_security()
         phase_3_api_selection()
         phase_4_messaging()
-        phase_5_skills()
+        phase_5_app_store()
         phase_6_hatch()
     except KeyboardInterrupt:
         console.print("\n[red]Setup interrupted by user. Aborting.[/red]")

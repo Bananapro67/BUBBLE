@@ -1,0 +1,5 @@
+- [x] `core/auth_vault.py` is created and securely stores/retrieves credentials.
+- [x] `tools/unified_adapter.py` dynamically loads tools and maps them to LLM schemas.
+- [x] Explicit consent `[Y/n]` is required for state-modifying actions (POST/PUT/DELETE) in the adapter.
+- [x] `core/security_filter.py` masks sensitive data in external API responses.
+- [x] TUI in `main.py` (Phase 5) shows a categorized App Store and securely prompts for credentials.

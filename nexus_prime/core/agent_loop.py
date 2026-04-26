@@ -6,6 +6,8 @@ from typing import Any, Dict, List, Optional
 from nexus_prime.core.memory import VectorMemory
 from nexus_prime.core.llm_router import LLMRouter
 from nexus_prime.tools.base import registry, BaseTool
+from nexus_prime.tools.unified_adapter import load_unified_adapters
+from nexus_prime.core.security_filter import mask_json_response
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +36,7 @@ class AgentLoop:
         self.memory = memory
         self.max_iterations = max_iterations
         self.max_retries = max_retries
+        load_unified_adapters()
         self.tools = self._get_tool_schemas()
         self.llm_router = LLMRouter(primary_model=model_name, fallback_models=fallback_models)
 
@@ -168,6 +171,10 @@ class AgentLoop:
                         try:
                             tool = registry.get_tool(tool_name)
                             result = tool.execute(**args)
+                            
+                            # Apply security filter to mask sensitive data
+                            result = mask_json_response(result)
+                            
                             consecutive_tool_failures = 0
                             
                             tool_response_str = json.dumps(result) if not isinstance(result, str) else result
