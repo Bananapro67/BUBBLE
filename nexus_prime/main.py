@@ -9,7 +9,7 @@ import threading
 import uvicorn
 
 from nexus_prime.core.agent_loop import AgentLoop
-from nexus_prime.core.proactive import create_default_scheduler
+from nexus_prime.core.scheduler import scheduler, start_scheduler, stop_scheduler, execute_scheduled_task
 from nexus_prime.core.memory import VectorMemory
 from nexus_prime.api.server import app
 from nexus_prime.tui import run_tui_wizard
@@ -84,11 +84,29 @@ async def main():
                     os.environ["OLLAMA_API_BASE"] = base_url
                     
     # Start the background daemon
-    scheduler = None
+    daemon_started = False
     if not args.no_daemon:
-        logger.info("Starting background daemon...")
-        scheduler = create_default_scheduler()
-        scheduler.start()
+        proactive_mode = False
+        if os.path.exists("config.yaml"):
+            import yaml
+            with open("config.yaml", "r") as f:
+                config = yaml.safe_load(f) or {}
+                proactive_mode = config.get("proactive_mode", False)
+                
+        if proactive_mode:
+            logger.info("Starting background daemon...")
+            start_scheduler()
+            daemon_started = True
+            
+            # Create a mock job to verify pipeline
+            scheduler.add_job(
+                execute_scheduled_task,
+                trigger='interval',
+                minutes=1,
+                args=["Perform a basic system health check and report."],
+                id='mock_job',
+                replace_existing=True
+            )
         
     # Start the API server in a separate thread
     api_thread = None
@@ -105,9 +123,9 @@ async def main():
         # Run the async CLI
         await async_cli(model_name=args.model, fallback_models=fallback_models)
     finally:
-        if scheduler:
+        if daemon_started:
             logger.info("Stopping background daemon...")
-            scheduler.stop()
+            stop_scheduler()
         # API thread is daemon=True, so it will exit when the main thread exits
 
 if __name__ == "__main__":

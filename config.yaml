@@ -17,3 +17,4 @@ api:
 integrations:
   github_token: ""
   openai_api_key: ""
+proactive_mode: true

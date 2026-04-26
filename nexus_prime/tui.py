@@ -61,7 +61,7 @@ def phase_1_bootstrap():
     console.print(table)
     console.print()
     
-    console.print("[bold red][1/6] Preparing environment[/bold red]\n")
+    console.print("[bold red][1/7] Preparing environment[/bold red]\n")
     
     if deps["Python"]:
         console.print(f"[green]✔[/green] Python {deps['Python']} found")
@@ -76,7 +76,7 @@ def phase_1_bootstrap():
     console.print()
 
 def phase_2_security():
-    console.print("[bold red][2/6] Security Onboarding[/bold red]\n")
+    console.print("[bold red][2/7] Security Onboarding[/bold red]\n")
     
     warning_text = (
         "Security warning - please read.\n\n"
@@ -123,7 +123,7 @@ def check_local_model_health(base_url: str) -> bool:
         return False
 
 def phase_3_api_selection():
-    console.print("\n[bold red][3/6] Configuration Mode & API Selection[/bold red]\n")
+    console.print("\n[bold red][3/7] Configuration Mode & API Selection[/bold red]\n")
     
     config_mode = questionary.select(
         "Select configuration mode:",
@@ -238,7 +238,7 @@ def phase_3_api_selection():
         yaml.dump(config, f)
 
 def phase_4_messaging():
-    console.print("\n[bold red][4/6] Select Messaging Channel[/bold red]\n")
+    console.print("\n[bold red][4/7] Select Messaging Channel[/bold red]\n")
     
     channels = [
         "Telegram (Bot API)",
@@ -288,7 +288,7 @@ def phase_4_messaging():
         yaml.dump(config, f)
 
 def phase_5_app_store():
-    console.print("\n[bold red][5/6] App Store Integrations[/bold red]\n")
+    console.print("\n[bold red][5/7] App Store Integrations[/bold red]\n")
     
     categories = {
         "Productivity": [
@@ -354,8 +354,43 @@ def phase_5_app_store():
         with open("config.yaml", "w") as f:
             yaml.dump(config, f)
 
-def phase_6_hatch():
-    console.print("\n[bold red][6/6] Finalizing Setup[/bold red]\n")
+def phase_6_proactive():
+    console.print("\n[bold red][6/7] Proactive Mode & Scheduled Tasks[/bold red]\n")
+    
+    proactive_mode = questionary.select(
+        "Enable Proactive Mode (Background Tasks)?",
+        choices=[
+            questionary.Choice("Yes", value=True),
+            questionary.Choice("No", value=False)
+        ]
+    ).ask()
+    
+    table = Table(title="Scheduled Tasks Preview")
+    table.add_column("Task ID", style="cyan", no_wrap=True)
+    table.add_column("Trigger", style="magenta")
+    table.add_column("Action", style="green")
+    
+    if proactive_mode:
+        table.add_row("daily_synthesis", "cron (23:59)", "Synthesize memory events")
+        table.add_row("system_audit", "interval (12h)", "Check system health")
+        table.add_row("mock_job", "interval (1m)", "Mock job for testing")
+        console.print(table)
+    else:
+        console.print("[dim]Proactive mode is disabled. No tasks scheduled.[/dim]")
+        
+    if os.path.exists("config.yaml"):
+        with open("config.yaml", "r") as f:
+            config = yaml.safe_load(f) or {}
+    else:
+        config = {}
+        
+    config["proactive_mode"] = proactive_mode
+    
+    with open("config.yaml", "w") as f:
+        yaml.dump(config, f)
+
+def phase_7_hatch():
+    console.print("\n[bold red][7/7] Finalizing Setup[/bold red]\n")
     
     summary_text = (
         "Gateway port: 8000\n"
@@ -391,7 +426,8 @@ def run_tui_wizard():
         phase_3_api_selection()
         phase_4_messaging()
         phase_5_app_store()
-        phase_6_hatch()
+        phase_6_proactive()
+        phase_7_hatch()
     except KeyboardInterrupt:
         console.print("\n[red]Setup interrupted by user. Aborting.[/red]")
         sys.exit(1)

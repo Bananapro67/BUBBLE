@@ -1,0 +1,8 @@
+- [x] `apscheduler` is installed and added to `requirements.txt`.
+- [x] `core/scheduler.py` uses SQLite job store for persistence.
+- [x] `core/gateway.py` routes output to the correct channels.
+- [x] `tools/cron_manager.py` allows adding, listing, and removing jobs.
+- [x] TUI in `tui.py` includes a "Proactive Mode" toggle and "Scheduled Tasks" view.
+- [x] `main.py` starts the scheduler in the background.
+- [x] Scheduled tasks execute with implicit consent and log to `logs/proactive_audit.log`.
+- [x] A mock job successfully runs end-to-end.
