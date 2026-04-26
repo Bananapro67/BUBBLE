@@ -2,6 +2,9 @@ from typing import List, Dict, Any, Optional
 from pydantic import BaseModel, Field
 import asyncio
 import logging
+import json
+from nexus_prime.tools import registry
+from nexus_prime.core.llm_router import LLMRouter
 
 logger = logging.getLogger(__name__)
 
@@ -23,15 +26,65 @@ class Orchestrator:
     async def _plan(self, state: AgentState) -> None:
         """Analyze the query and create a multi-step plan."""
         logger.debug("Executing _plan phase")
-        # Placeholder logic
-        await asyncio.sleep(0.5)
-        if not state.plan:
-            state.plan = [
-                f"Analyze requirement: {state.original_query}",
-                "Gather necessary context",
-                "Execute the main logic",
-                "Format the final output"
-            ]
+        
+        if state.plan:
+            return
+
+        # 1 & 2. Query session_memory and inject into memory_context
+        if self.memory:
+            try:
+                results = self.memory.search(state.original_query, n_results=5)
+                context_docs = [res.get("document", "") for res in results if "document" in res]
+                state.memory_context = "\n".join(context_docs)
+            except Exception as e:
+                logger.warning(f"Failed to query memory: {e}")
+                
+        # 3. Use LLMRouter to prompt the LLM
+        router = LLMRouter(self.model_name, fallback_models=self.fallback_models)
+        tools_list = registry.list_tools()
+        tools_info = json.dumps(tools_list, indent=2)
+        
+        messages = [
+            {"role": "system", "content": state.system_prompt},
+            {"role": "user", "content": (
+                f"Query: {state.original_query}\n"
+                f"Context: {state.memory_context}\n"
+                f"Available Tools: {tools_info}\n\n"
+                "Please provide a plan as a JSON-formatted array of strings representing discrete steps. "
+                "Output ONLY the JSON array, e.g., [\"step 1\", \"step 2\"]."
+            )}
+        ]
+        
+        # 4. Parse the structured JSON response
+        try:
+            # We use a non-async completion wrapper or wait if it's sync. 
+            # Wait, router.completion is synchronous based on llm_router.py
+            response = router.completion(messages=messages)
+            content = response.choices[0].message.content.strip()
+            
+            if content.startswith("```json"):
+                content = content[7:-3].strip()
+            elif content.startswith("```"):
+                content = content[3:-3].strip()
+                
+            parsed = json.loads(content)
+            if isinstance(parsed, list):
+                state.plan = [str(step) for step in parsed]
+            elif isinstance(parsed, dict) and "plan" in parsed and isinstance(parsed["plan"], list):
+                state.plan = [str(step) for step in parsed["plan"]]
+            else:
+                raise ValueError("Parsed JSON is not an array")
+                
+        except Exception as e:
+            logger.warning(f"Failed to parse LLM plan or LLM error: {e}")
+            # Fallback gracefully
+            if not state.plan:
+                state.plan = [
+                    f"Analyze requirement: {state.original_query}",
+                    "Gather necessary context",
+                    "Execute the main logic",
+                    "Format the final output"
+                ]
         
     async def _execute(self, state: AgentState) -> Dict[str, Any]:
         """Execute the current step in the plan."""
