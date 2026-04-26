@@ -1,20 +1,22 @@
-# Nexus Prime Configuration Template
-
-# Database settings
-database:
-  host: localhost
-  port: 5432
-  user: user
-  password: password
-
-# API settings
+ACTIVE_MODEL: mocked
 api:
+  debug: false
   host: 0.0.0.0
   port: 8000
-  debug: false
-
-# External Integrations
+apps:
+- Skip for now
+database:
+  host: localhost
+  password: password
+  port: 5432
+  user: user
 integrations:
-  github_token: ""
-  openai_api_key: ""
+  github_token: ''
+  openai_api_key: ''
+llm_routing:
+  base_url: null
+  model_name: mocked
+  provider_category: Cloud
+messaging:
+  channel: terminal
 proactive_mode: true

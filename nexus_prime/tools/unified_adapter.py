@@ -28,12 +28,9 @@ class UnifiedAdapterTool(BaseTool):
         method = method.upper()
         # Security Enforcement: Explicit Consent check for POST/PUT/DELETE requests
         if method in ["POST", "PUT", "DELETE", "PATCH"]:
-            if os.getenv("NEXUS_HEADLESS") == "1":
-                logger.info(f"Implicit consent granted via NEXUS_HEADLESS for {method} {url}")
-            else:
-                consent = input(f"Explicit Consent required for {method} {url} [Y/n]: ")
-                if consent.strip().lower() not in ['y', 'yes', '']:
-                    raise UnifiedAdapterError(f"Consent denied for {method} {url}")
+            from nexus_prime.core.security_filter import requires_explicit_consent
+            if not requires_explicit_consent(f"unified_adapter.{method}", {"url": url, "data": data}):
+                raise UnifiedAdapterError(f"Execution aborted by user or security policy: {method} {url}")
 
         headers = kwargs.get("headers", {})
         
@@ -71,6 +68,9 @@ def load_unified_adapters(config_path: str = "config.yaml"):
         return
 
     apps = config.get("apps", {})
+    if isinstance(apps, list):
+        apps = {app_name: {} for app_name in apps if isinstance(app_name, str) and app_name != "Skip for now"}
+
     for app_name, app_config in apps.items():
         try:
             tool = UnifiedAdapterTool(app_name, app_config)

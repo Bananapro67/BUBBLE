@@ -69,11 +69,13 @@ def _execute_docker(command: str, timeout: int) -> Dict[str, Any]:
 def _execute_subprocess(command: str, timeout: int) -> Dict[str, Any]:
     """Execute a command using a restricted subprocess fallback."""
     workspace_dir = get_workspace_dir()
+    import shlex
     
     try:
+        cmd_list = shlex.split(command)
         process = subprocess.run(
-            command,
-            shell=True,
+            cmd_list,
+            shell=False,
             cwd=str(workspace_dir),
             capture_output=True,
             text=True,

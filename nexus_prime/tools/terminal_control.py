@@ -1,7 +1,8 @@
 import subprocess
-import questionary
+import shlex
 from typing import Any, Dict, Optional
 from .base import BaseTool, register_tool
+from nexus_prime.core.security_filter import requires_explicit_consent
 
 @register_tool
 class TerminalControlTool(BaseTool):
@@ -25,22 +26,21 @@ class TerminalControlTool(BaseTool):
         if not isinstance(command, str) or not command.strip():
             raise ValueError("The 'command' parameter must be a non-empty string.")
 
-        # Explicit consent is required for ALL commands in terminal_control
-        consent = questionary.confirm(f"Warning: Terminal Control wants to execute '{command}' on the host system. Proceed?").ask()
-        if not consent:
+        if not requires_explicit_consent("terminal_control", {"command": command, "background": background, "cwd": cwd}):
             return {
-                "status": "Execution aborted by user.",
+                "status": "Execution aborted by user or security policy.",
                 "stdout": "",
                 "stderr": "",
                 "returncode": 1
             }
 
         try:
+            cmd_list = shlex.split(command)
             if background:
                 # Run in background
                 process = subprocess.Popen(
-                    command,
-                    shell=True,
+                    cmd_list,
+                    shell=False,
                     cwd=cwd,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
@@ -53,8 +53,8 @@ class TerminalControlTool(BaseTool):
             else:
                 # Run in foreground
                 result = subprocess.run(
-                    command,
-                    shell=True,
+                    cmd_list,
+                    shell=False,
                     cwd=cwd,
                     capture_output=True,
                     text=True,

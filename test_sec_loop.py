@@ -1,7 +1,7 @@
 from nexus_prime.core.agent_loop import AgentLoop, AgentError
 from unittest.mock import patch, MagicMock
 
-@patch("nexus_prime.core.agent_loop.completion")
+@patch("nexus_prime.core.llm_router.LLMRouter.completion")
 def run_test(mock_completion):
     agent = AgentLoop(model_name="test")
     

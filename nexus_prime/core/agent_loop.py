@@ -10,7 +10,7 @@ from nexus_prime.core.memory import VectorMemory
 from nexus_prime.core.llm_router import LLMRouter
 from nexus_prime.tools.base import registry, BaseTool
 from nexus_prime.tools.unified_adapter import load_unified_adapters
-from nexus_prime.core.security_filter import mask_json_response
+from nexus_prime.core.security_filter import mask_json_response, SecurityFilter, PromptInjectionError
 
 logger = logging.getLogger(__name__)
 
@@ -101,6 +101,10 @@ class AgentLoop:
         """
         Procedural Learning Loop: Generate, test, and register a missing tool.
         """
+        from nexus_prime.core.security_filter import requires_explicit_consent
+        if not requires_explicit_consent("_learn_tool", {"tool_name": tool_name, "args_json": args_json}):
+            raise RuntimeError(f"Execution aborted by user or security policy: creation of new tool '{tool_name}' denied.")
+
         logger.info(f"Initiating Procedural Learning Loop for missing tool: {tool_name}")
         
         prompt = f"""
@@ -334,7 +338,7 @@ Output ONLY valid Python code. Do not include markdown formatting like ```python
                             })
                 else:
                     # Final answer reached
-                    return SecurityFilter.filter_output(message.content or "")
+                    return SecurityFilter.scrub_secrets(message.content or "")
                     
             except PromptInjectionError as e:
                 # Immediately abort on prompt injection

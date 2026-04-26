@@ -26,8 +26,13 @@ class CodeAnalysisTool(BaseTool):
             if not file_path:
                 raise ValueError("The 'file_path' parameter is required for read_file.")
             try:
-                with open(file_path, "r", encoding="utf-8") as f:
-                    return {"file_path": file_path, "content": f.read()}
+                workspace_dir = get_workspace_dir()
+                resolved_path = os.path.abspath(file_path)
+                if not resolved_path.startswith(str(workspace_dir)):
+                    raise ValueError("Access denied: file is outside the allowed workspace.")
+                
+                with open(resolved_path, "r", encoding="utf-8") as f:
+                    return {"file_path": resolved_path, "content": f.read()}
             except Exception as e:
                 raise RuntimeError(f"Failed to read file '{file_path}': {e}")
 
@@ -60,6 +65,10 @@ class CodeAnalysisTool(BaseTool):
             code = kwargs.get("code")
             if not code:
                 raise ValueError("The 'code' parameter is required for evaluate_code.")
+            
+            from nexus_prime.core.security_filter import requires_explicit_consent
+            if not requires_explicit_consent("evaluate_code", {"action": "evaluate_code", "code": code}):
+                return {"status": "Execution aborted by user or security policy."}
             
             # Save code to a temporary file in the sandbox workspace directory
             workspace_dir = get_workspace_dir()

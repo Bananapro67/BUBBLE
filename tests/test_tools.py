@@ -136,9 +136,10 @@ def test_bash_execute_consent_granted(mock_run, mock_confirm):
     mock_confirm.assert_called_once()
     mock_run.assert_called_once()
 
+@patch("nexus_prime.core.security_filter.requires_explicit_consent", return_value=True)
 @patch("nexus_prime.tools.github_ops.Github")
 @patch.dict(os.environ, {"GITHUB_TOKEN": "fake_token"})
-def test_github_ops_tool(mock_github):
+def test_github_ops_tool(mock_github, mock_consent):
     mock_client = MagicMock()
     mock_repo = MagicMock()
     mock_repo.full_name = "test/repo"
@@ -150,6 +151,7 @@ def test_github_ops_tool(mock_github):
     mock_issue1.title = "Issue 1"
     mock_issue1.state = "open"
     mock_issue1.html_url = "http://issue1"
+    mock_issue1.pull_request = None
     
     mock_repo.get_issues.return_value = [mock_issue1]
     

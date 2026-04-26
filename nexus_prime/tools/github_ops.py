@@ -43,9 +43,9 @@ class GithubOpsTool(BaseTool):
         ]
 
         if action in state_modifying_actions:
-            consent = questionary.confirm(f"Warning: GitHub action '{action}' on '{repo_name}' modifies state. Proceed?").ask()
-            if not consent:
-                return {"status": "Execution aborted by user."}
+            from nexus_prime.core.security_filter import requires_explicit_consent
+            if not requires_explicit_consent(f"github_ops.{action}", {"repo_name": repo_name, **kwargs}):
+                return {"status": "Execution aborted by user or security policy."}
 
         client = self._get_client()
         try:

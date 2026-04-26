@@ -1,10 +1,11 @@
 import sys
 from unittest.mock import patch
-import nexus_prime.main as main
+import nexus_prime.tui as tui
 
-with patch('questionary.confirm') as mock_confirm:
-    mock_confirm.return_value.ask.return_value = False
-    try:
-        main.first_run_wizard()
-    except SystemExit as e:
-        print(f"Exited with {e.code}")
+def test_wizard_no_run():
+    with patch('questionary.select') as mock_select:
+        mock_select.return_value.ask.return_value = False
+        try:
+            tui.run_tui_wizard()
+        except SystemExit:
+            pass
