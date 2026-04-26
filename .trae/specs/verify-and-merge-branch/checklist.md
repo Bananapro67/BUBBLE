@@ -1,0 +1,4 @@
+- [x] Automated tests in the `tests/` directory pass successfully without errors.
+- [x] Core entry points (`main.py`, `tui.py`) have no syntax or import errors.
+- [x] The current branch is successfully merged into `main`.
+- [x] The `main` branch is pushed to the remote repository.
