@@ -29,7 +29,7 @@ def agent():
     # Use a dummy model for testing, we'll mock litellm.completion
     return AgentLoop(model_name="test-model")
 
-@patch("nexus_prime.core.agent_loop.completion")
+@patch("nexus_prime.core.llm_router.completion")
 def test_agent_loop_success(mock_completion, agent):
     # Mock LLM returning a final answer
     mock_message = MagicMock()
@@ -49,7 +49,7 @@ def test_agent_loop_success(mock_completion, agent):
     assert result == "The answer is 5"
     assert mock_completion.call_count == 1
 
-@patch("nexus_prime.core.agent_loop.completion")
+@patch("nexus_prime.core.llm_router.completion")
 def test_agent_loop_tool_execution(mock_completion, agent):
     # First response: Call math_tool
     tool_call = MagicMock()
@@ -81,7 +81,7 @@ def test_agent_loop_tool_execution(mock_completion, agent):
     assert result == "The answer is 5"
     assert mock_completion.call_count == 2
 
-@patch("nexus_prime.core.agent_loop.completion")
+@patch("nexus_prime.core.llm_router.completion")
 def test_agent_loop_reflection_failure(mock_completion, agent):
     # Call failing_tool
     tool_call = MagicMock()

@@ -21,11 +21,11 @@ def run_api_server(host: str, port: int):
     """Run the FastAPI server using Uvicorn."""
     uvicorn.run(app, host=host, port=port, log_level="warning")
 
-async def async_cli(model_name: str = "gpt-4o"):
+async def async_cli(model_name: str = "gpt-4o", fallback_models: list = None):
     """An asynchronous command-line interface for the agent."""
     print(f"Welcome to Nexus Prime CLI! Using model: {model_name}\nType 'exit' or 'quit' to stop.")
     memory = VectorMemory()
-    agent = AgentLoop(model_name=model_name, memory=memory)
+    agent = AgentLoop(model_name=model_name, memory=memory, fallback_models=fallback_models)
     
     loop = asyncio.get_running_loop()
     
@@ -65,6 +65,24 @@ async def main():
     
     args = parser.parse_args()
     
+    fallback_models = []
+    if os.path.exists("config.yaml"):
+        import yaml
+        with open("config.yaml", "r") as f:
+            config = yaml.safe_load(f) or {}
+            
+        if "ACTIVE_MODEL" in config:
+            args.model = config["ACTIVE_MODEL"]
+        
+        # If there are fallback models or base_url config, we can load them too
+        if "llm_routing" in config:
+            base_url = config["llm_routing"].get("base_url")
+            if base_url:
+                os.environ["LITELLM_BASE_URL"] = base_url
+                # specific variables for certain providers might be needed
+                if "ollama" in args.model.lower():
+                    os.environ["OLLAMA_API_BASE"] = base_url
+                    
     # Start the background daemon
     scheduler = None
     if not args.no_daemon:
@@ -85,7 +103,7 @@ async def main():
         
     try:
         # Run the async CLI
-        await async_cli(model_name=args.model)
+        await async_cli(model_name=args.model, fallback_models=fallback_models)
     finally:
         if scheduler:
             logger.info("Stopping background daemon...")

@@ -4,6 +4,7 @@ import platform
 import subprocess
 import yaml
 import questionary
+import requests
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
@@ -105,6 +106,22 @@ def phase_2_security():
         console.print("\n[red]Aborting installation. Stay safe![/red]")
         sys.exit(0)
 
+import requests
+import urllib.error
+
+def check_local_model_health(base_url: str) -> bool:
+    try:
+        console.print(f"[dim]Checking health for {base_url}...[/dim]")
+        # A simple health check to see if the server responds
+        response = requests.get(f"{base_url}/health", timeout=3)
+        if response.status_code == 200:
+            return True
+        # fallback to checking root
+        response = requests.get(base_url, timeout=3)
+        return response.status_code in [200, 401, 403, 404] # 4xx means it's running but needs auth/path
+    except Exception:
+        return False
+
 def phase_3_api_selection():
     console.print("\n[bold red][3/6] Configuration Mode & API Selection[/bold red]\n")
     
@@ -116,19 +133,64 @@ def phase_3_api_selection():
         ]
     ).ask()
     
+    console.print("\n[bold cyan]Select Primary LLM Provider Category:[/bold cyan]")
+    provider_category = questionary.select(
+        "Choose a category:",
+        choices=[
+            "Tier 1 Cloud Providers (OpenAI, Anthropic, Google)",
+            "High-Speed/Inference APIs (Groq, Together AI, DeepSeek)",
+            "Aggregators (OpenRouter)",
+            "Local / Privacy-First (Ollama, LM Studio, vLLM)",
+            "Custom"
+        ]
+    ).ask()
+
+    # Determine default based on category
+    default_model = "gpt-4o"
+    if "Cloud" in provider_category:
+        default_model = "gpt-4o"
+    elif "High-Speed" in provider_category:
+        default_model = "groq/llama3-8b-8192"
+    elif "Aggregators" in provider_category:
+        default_model = "openrouter/auto"
+    elif "Local" in provider_category:
+        default_model = "ollama/mistral"
+
+    active_model = questionary.text(
+        f"Enter the exact model name for the selected category:",
+        default=default_model
+    ).ask()
+
+    base_url = None
+    if "Local" in provider_category or "ollama" in active_model or "vllm" in active_model:
+        base_url = questionary.text(
+            f"Local model detected ({active_model}). Enter base URL for health check (e.g., http://localhost:11434):",
+            default="http://localhost:11434"
+        ).ask()
+        if base_url:
+            is_healthy = check_local_model_health(base_url)
+            if is_healthy:
+                console.print(f"[green]✔[/green] Local model server at {base_url} is reachable.")
+            else:
+                console.print(f"[red]✗[/red] [!] Local inference server not detected. Please ensure Ollama/LM Studio is running at {base_url}.")
+                retry = questionary.confirm("Do you want to continue anyway?").ask()
+                if not retry:
+                    console.print("[red]Aborting API setup. Please start your local server and run again.[/red]")
+                    sys.exit(1)
+
+    # Ask for API keys
     providers = [
         "OpenAI",
         "Anthropic",
         "Google",
-        "NVIDIA NIM",
-        "vLLM",
-        "LiteLLM",
+        "Groq",
+        "OpenRouter",
         "Custom Provider",
         "Skip for now"
     ]
     
     selected_providers = questionary.checkbox(
-        "Model/auth provider (Select all that apply):",
+        "Model/auth provider for API keys (Select all that apply):",
         choices=[questionary.Choice(p) for p in providers]
     ).ask()
     
@@ -144,8 +206,6 @@ def phase_3_api_selection():
                         env_updates["ANTHROPIC_API_KEY"] = key
                     elif provider == "Google":
                         env_updates["GEMINI_API_KEY"] = key
-                    elif provider == "NVIDIA NIM":
-                        env_updates["NVIDIA_NIM_API_KEY"] = key
                     else:
                         env_key = f"{provider.upper().replace(' ', '_')}_API_KEY"
                         env_updates[env_key] = key
@@ -159,6 +219,23 @@ def phase_3_api_selection():
     with open(".env", "a" if os.path.exists(".env") else "w") as f:
         for k, v in env_updates.items():
             f.write(f'{k}="{v}"\n')
+            
+    # Save model selection to config.yaml
+    if os.path.exists("config.yaml"):
+        with open("config.yaml", "r") as f:
+            config = yaml.safe_load(f) or {}
+    else:
+        config = {}
+        
+    config["ACTIVE_MODEL"] = active_model
+    config["llm_routing"] = {
+        "provider_category": provider_category,
+        "model_name": active_model,
+        "base_url": base_url
+    }
+    
+    with open("config.yaml", "w") as f:
+        yaml.dump(config, f)
 
 def phase_4_messaging():
     console.print("\n[bold red][4/6] Select Messaging Channel[/bold red]\n")
@@ -200,8 +277,15 @@ def phase_4_messaging():
                 f.write("# Discord Adapter Placeholder\n")
     
     # Save to config.yaml
+    config = {}
+    if os.path.exists("config.yaml"):
+        with open("config.yaml", "r") as f:
+            config = yaml.safe_load(f) or {}
+            
+    config["messaging"] = channel_config
+    
     with open("config.yaml", "w") as f:
-        yaml.dump({"messaging": channel_config}, f)
+        yaml.dump(config, f)
 
 def phase_5_skills():
     console.print("\n[bold red][5/6] Install missing skill dependencies[/bold red]\n")

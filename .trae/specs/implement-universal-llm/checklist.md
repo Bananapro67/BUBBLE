@@ -1,0 +1,6 @@
+- [x] Configuration schema correctly stores `ACTIVE_MODEL`, provider, and `base_url`.
+- [x] `core/llm_router.py` correctly uses `litellm.completion` and tracks token usage.
+- [x] `core/agent_loop.py` uses the new router instead of calling `litellm` directly.
+- [x] TUI phase 3 correctly displays categorized, hierarchical LLM choices (Cloud, High-Speed, Aggregators, Local).
+- [x] TUI successfully performs an HTTP health check for local models (e.g. Ollama) and warns the user if unreachable.
+- [x] API keys are securely requested in the TUI (using `questionary.password`) and stored in `.env`.

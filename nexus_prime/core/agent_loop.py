@@ -3,10 +3,8 @@ import logging
 import inspect
 from typing import Any, Dict, List, Optional
 
-import litellm
-from litellm import completion
-
 from nexus_prime.core.memory import VectorMemory
+from nexus_prime.core.llm_router import LLMRouter
 from nexus_prime.tools.base import registry, BaseTool
 
 logger = logging.getLogger(__name__)
@@ -29,13 +27,15 @@ class AgentLoop:
         model_name: str = "gpt-4o",
         memory: Optional[VectorMemory] = None,
         max_iterations: int = 15,
-        max_retries: int = 3
+        max_retries: int = 3,
+        fallback_models: Optional[List[str]] = None
     ) -> None:
         self.model_name = model_name
         self.memory = memory
         self.max_iterations = max_iterations
         self.max_retries = max_retries
         self.tools = self._get_tool_schemas()
+        self.llm_router = LLMRouter(primary_model=model_name, fallback_models=fallback_models)
 
     def _get_tool_schemas(self) -> List[Dict[str, Any]]:
         """
@@ -122,9 +122,8 @@ class AgentLoop:
         
         for iteration in range(self.max_iterations):
             try:
-                # 2. Execution of completion
-                response = completion(
-                    model=self.model_name,
+                # 2. Execution of completion using LLMRouter
+                response = self.llm_router.completion(
                     messages=messages,
                     tools=self.tools if self.tools else None,
                 )
