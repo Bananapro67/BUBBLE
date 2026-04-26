@@ -1,0 +1,4 @@
+- [x] `AgentState` Pydantic model is defined with all required fields in `core/orchestrator.py`.
+- [x] `Orchestrator` class is scaffolded with `_plan`, `_execute`, `_review`, and `_refine` placeholder methods.
+- [x] `Orchestrator.run()` correctly implements the main cognitive `while` loop.
+- [x] Terminal UI is updated to display the cognitive loop phases.

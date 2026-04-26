@@ -8,11 +8,16 @@ import subprocess
 import threading
 import uvicorn
 
-from nexus_prime.core.agent_loop import AgentLoop
+from nexus_prime.core.orchestrator import Orchestrator, AgentState
 from nexus_prime.core.scheduler import scheduler, start_scheduler, stop_scheduler, execute_scheduled_task
 from nexus_prime.core.memory import VectorMemory
 from nexus_prime.api.server import app
 from nexus_prime.tui import run_tui_wizard
+from rich.console import Console
+from rich.status import Status
+from rich.live import Live
+from rich.table import Table
+from rich import print as rprint
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
@@ -23,9 +28,10 @@ def run_api_server(host: str, port: int):
 
 async def async_cli(model_name: str = "gpt-4o", fallback_models: list = None):
     """An asynchronous command-line interface for the agent."""
-    print(f"Welcome to Nexus Prime CLI! Using model: {model_name}\nType 'exit' or 'quit' to stop.")
+    console = Console()
+    console.print(f"[bold green]Welcome to Nexus Prime CLI![/bold green] Using model: [cyan]{model_name}[/cyan]\nType 'exit' or 'quit' to stop.")
     memory = VectorMemory()
-    agent = AgentLoop(model_name=model_name, memory=memory, fallback_models=fallback_models)
+    orchestrator = Orchestrator(model_name=model_name, memory=memory, fallback_models=fallback_models)
     
     loop = asyncio.get_running_loop()
     
@@ -39,13 +45,55 @@ async def async_cli(model_name: str = "gpt-4o", fallback_models: list = None):
                 continue
             
             if user_input.lower() in ['exit', 'quit']:
-                print("Exiting CLI...")
+                console.print("[yellow]Exiting CLI...[/yellow]")
                 break
                 
-            print("Processing...")
-            # AgentLoop.run is synchronous, run it in executor
-            result = await loop.run_in_executor(None, agent.run, user_input)
-            print(f"\nAgent: {result}")
+            def create_layout(phase: str, state) -> Table:
+                table = Table(title="Cognitive Orchestrator Phases")
+                table.add_column("Phase", style="cyan")
+                table.add_column("Status", style="magenta")
+                table.add_column("Details", style="green")
+                
+                step_idx = min(state.current_step_index + 1, len(state.plan))
+                step_info = f"Step {step_idx}/{len(state.plan)}" if state.plan else ""
+                
+                table.add_row(
+                    "Plan",
+                    "[bold yellow]Active[/bold yellow]" if phase == "plan" else ("[bold green]Done[/bold green]" if state.plan else "[dim]Pending[/dim]"),
+                    f"{len(state.plan)} steps" if state.plan else "Analyzing query..."
+                )
+                
+                table.add_row(
+                    "Execute",
+                    "[bold yellow]Active[/bold yellow]" if phase == "execute" else ("[bold green]Done[/bold green]" if phase in ["review", "refine", "complete"] or state.current_step_index > 0 else "[dim]Pending[/dim]"),
+                    step_info if phase in ["execute", "review", "refine", "complete"] else ""
+                )
+                
+                table.add_row(
+                    "Review",
+                    "[bold yellow]Active[/bold yellow]" if phase == "review" else ("[bold green]Done[/bold green]" if phase in ["refine", "complete"] or (state.current_step_index > 0 and phase in ["plan", "execute"]) else "[dim]Pending[/dim]"),
+                    "Evaluating execution" if phase == "review" else ""
+                )
+                
+                table.add_row(
+                    "Refine",
+                    "[bold yellow]Active[/bold yellow]" if phase == "refine" else ("[bold green]Done[/bold green]" if phase == "complete" or (state.current_step_index > 0 and phase in ["plan", "execute", "review"]) else "[dim]Pending[/dim]"),
+                    "Updating plan" if phase == "refine" else ""
+                )
+                
+                return table
+                
+            last_state = [AgentState(original_query=user_input)]
+            with Live(create_layout("init", last_state[0]), refresh_per_second=4) as live:
+                
+                def update_status(phase: str, state):
+                    last_state[0] = state
+                    live.update(create_layout(phase, state))
+                
+                result = await orchestrator.run(user_input, status_callback=update_status)
+                live.update(create_layout("complete", last_state[0]))
+                
+            console.print(f"\n[bold green]Agent Summary:[/bold green]\n{result}")
             
         except EOFError:
             break
@@ -53,7 +101,7 @@ async def async_cli(model_name: str = "gpt-4o", fallback_models: list = None):
             break
         except Exception as e:
             logger.error(f"Error in CLI: {e}")
-            print(f"Error: {e}")
+            console.print(f"[bold red]Error:[/bold red] {e}")
 
 async def main():
     parser = argparse.ArgumentParser(description="Nexus Prime Agent System")
