@@ -1,6 +1,34 @@
+import os
 import re
 import json
 from typing import Any, Dict, List, Union
+
+def requires_explicit_consent(tool_name: str, args: Dict[str, Any]) -> bool:
+    """
+    Prompts the user for [Y/n] consent for state-changing actions.
+    Considers the NEXUS_HEADLESS environment variable.
+    Returns True if allowed, False otherwise.
+    """
+    state_changing_keywords = {"write", "delete", "post", "put", "run", "execute", "update", "remove", "create"}
+    
+    is_state_changing = any(keyword in tool_name.lower() for keyword in state_changing_keywords)
+    
+    if not is_state_changing:
+        return True
+        
+    headless = os.environ.get("NEXUS_HEADLESS", "false").lower() in ("1", "true", "yes")
+    if headless:
+        return True
+        
+    print(f"\n[Security] Tool '{tool_name}' wants to execute with args: {json.dumps(args, indent=2)}")
+    try:
+        response = input("Allow this action? [Y/n]: ").strip().lower()
+        if response in ("", "y", "yes"):
+            return True
+        return False
+    except EOFError:
+        # Fallback if stdin is closed
+        return False
 
 def mask_sensitive_data(value: str) -> str:
     """Mask sensitive string values like tokens or passwords."""

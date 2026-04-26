@@ -21,9 +21,25 @@
   - [x] SubTask 7.2: Use `llm_router` to request a JSON-formatted array of discrete steps from the LLM.
   - [x] SubTask 7.3: Parse the structured JSON response and assign the array to `state.plan`.
 
+# Batch 3 Tasks
+- [x] Task 8: Implement `_execute(state)` Method
+  - [x] SubTask 8.1: Create the async `_execute` method in `core/orchestrator.py`.
+  - [x] SubTask 8.2: Retrieve the current plan step using `state.plan[state.current_step_index]`.
+- [x] Task 9: Tool Routing & Execution
+  - [x] SubTask 9.1: Use `llm_router` to decide which tool to call and with what arguments based on the current step and `state.past_actions`.
+- [x] Task 10: Zero-Trust Security Integration
+  - [x] SubTask 10.1: Before calling the tool, route the action through `security_filter.py` and the Explicit Consent `[Y/n]` prompt for state-changing actions.
+- [x] Task 11: Output Logging
+  - [x] SubTask 11.1: Capture the raw output (or error traceback) from the tool execution.
+  - [x] SubTask 11.2: Append the output and tool name to `state.past_actions`.
+
 # Task Dependencies
 - Task 2 depends on Task 1
 - Task 3 depends on Task 2
 - Task 4 depends on Task 3
 - Task 6 depends on Task 5
 - Task 7 depends on Task 6
+- Task 8 depends on Task 7
+- Task 9 depends on Task 8
+- Task 10 depends on Task 9
+- Task 11 depends on Task 10

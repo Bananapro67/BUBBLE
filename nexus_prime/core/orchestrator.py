@@ -89,12 +89,115 @@ class Orchestrator:
     async def _execute(self, state: AgentState) -> Dict[str, Any]:
         """Execute the current step in the plan."""
         logger.debug("Executing _execute phase")
-        # Placeholder logic
-        await asyncio.sleep(0.5)
+        
         current_step = state.plan[state.current_step_index]
-        result = {"step": current_step, "status": "success", "output": f"Completed: {current_step}"}
-        state.past_actions.append(result)
-        return result
+        
+        # Build tools schemas
+        tool_schemas = []
+        import inspect
+        from nexus_prime.core.security_filter import requires_explicit_consent, mask_json_response
+        import traceback
+
+        for name, tool in registry._tools.items():
+            sig = inspect.signature(tool.execute)
+            properties = {}
+            required = []
+            has_kwargs = False
+            for param_name, param in sig.parameters.items():
+                if param_name == "self":
+                    continue
+                if param.kind == inspect.Parameter.VAR_KEYWORD:
+                    has_kwargs = True
+                    continue
+                
+                param_type = "string"
+                if param.annotation == int:
+                    param_type = "integer"
+                elif param.annotation == bool:
+                    param_type = "boolean"
+                elif param.annotation == float:
+                    param_type = "number"
+                    
+                properties[param_name] = {
+                    "type": param_type,
+                    "description": f"Parameter {param_name}"
+                }
+                if param.default == inspect.Parameter.empty:
+                    required.append(param_name)
+                    
+            if has_kwargs:
+                properties["kwargs"] = {
+                    "type": "object",
+                    "description": "Additional keyword arguments"
+                }
+                
+            tool_schemas.append({
+                "type": "function",
+                "function": {
+                    "name": tool.name,
+                    "description": tool.description,
+                    "parameters": {
+                        "type": "object",
+                        "properties": properties,
+                        "required": required
+                    }
+                }
+            })
+            
+        router = LLMRouter(self.model_name, fallback_models=self.fallback_models)
+        
+        messages = [
+            {"role": "system", "content": state.system_prompt},
+            {"role": "user", "content": f"Original query: {state.original_query}\nContext: {state.memory_context}\nPast actions: {json.dumps(state.past_actions)}\n\nCurrent step: {current_step}\nPlease select the appropriate tool and arguments to execute this step."}
+        ]
+        
+        tool_name = "none"
+        result = "No tool executed"
+        status = "error"
+        
+        try:
+            response = router.completion(messages=messages, tools=tool_schemas if tool_schemas else None)
+            message = response.choices[0].message
+            
+            if hasattr(message, "tool_calls") and message.tool_calls:
+                tool_call = message.tool_calls[0]
+                tool_name = tool_call.function.name
+                
+                try:
+                    args = json.loads(tool_call.function.arguments)
+                except json.JSONDecodeError:
+                    args = {}
+                    
+                if "kwargs" in args and isinstance(args["kwargs"], dict):
+                    kwargs_dict = args.pop("kwargs")
+                    args.update(kwargs_dict)
+                    
+                if requires_explicit_consent(tool_name, args):
+                    tool = registry.get_tool(tool_name)
+                    result = tool.execute(**args)
+                    result = mask_json_response(result)
+                    status = "success"
+                else:
+                    result = "Execution aborted by user consent check."
+                    status = "error"
+            else:
+                result = message.content or "No tool called and no content provided."
+                status = "success"
+                
+        except Exception as e:
+            logger.warning(f"Error during _execute: {e}")
+            result = f"{type(e).__name__}: {str(e)}\n{traceback.format_exc()}"
+            status = "error"
+            
+        action_result = {
+            "step": current_step,
+            "tool": tool_name,
+            "status": status,
+            "output": result
+        }
+        
+        state.past_actions.append(action_result)
+        return action_result
         
     async def _review(self, state: AgentState, execute_result: Dict[str, Any]) -> bool:
         """Review the execution result and determine if it was successful."""

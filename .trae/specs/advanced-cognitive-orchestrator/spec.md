@@ -8,10 +8,10 @@ Nexus-Prime's current agent loop is a linear "React" pattern. To handle complex,
 - Define an `AgentState` Pydantic model to track query, prompt, memory, plan steps, and past actions.
 - Implement the `Orchestrator` class with four main phases: `_plan()`, `_execute()`, `_review()`, and `_refine()`.
 - Refactor the main entry point to visually display these cognitive phases in the terminal using Rich.
-- **Note:** Implementation is divided into 4 batches. Currently executing **Batch 2: The "Plan" & "Memory" Phases**.
+- **Note:** Implementation is divided into 4 batches. Currently executing **Batch 3: The "Execute" Phase (With Zero-Trust)**.
 
 ## Impact
-- Affected specs: Core engine execution logic, Planning phase.
+- Affected specs: Core engine execution logic, Execute phase, Zero-Trust security integration.
 - Affected code: `core/orchestrator.py`.
 
 ## ADDED Requirements
@@ -21,6 +21,13 @@ The system SHALL generate a JSON-formatted plan of discrete steps based on the u
 #### Scenario: Success case
 - **WHEN** orchestrator enters the plan phase
 - **THEN** it queries memory and RAG, asks the LLM for a structured plan, and saves the JSON array to `state.plan`.
+
+### Requirement: Execution Phase with Zero-Trust
+The system SHALL execute the current step in the plan using the LLM to determine the correct tool and arguments, and MUST enforce Zero-Trust security.
+
+#### Scenario: Execution case
+- **WHEN** orchestrator enters the execute phase
+- **THEN** it looks at `state.plan[state.current_step_index]`, routes the action to `llm_router`, passes the tool request through `security_filter.py` (Explicit Consent), and logs the output to `state.past_actions`.
 
 ## MODIFIED Requirements
 ### Requirement: Agent Execution Loop
