@@ -9,9 +9,8 @@
 - [x] LLM is prompted with query, system prompt, context, and available tools.
 - [x] LLM output is structured as JSON and assigned to `state.plan`.
 
-# Batch 3 Checkpoints
-- [x] `_execute(state)` method is implemented.
-- [x] `_execute` retrieves `state.plan[state.current_step_index]`.
-- [x] `_execute` successfully uses `llm_router` to pick the correct tool and arguments.
-- [x] The action correctly passes through `security_filter.py` with an Explicit Consent prompt for state-changing actions.
-- [x] The raw output (or traceback) of the tool is captured and appended to `state.past_actions`.
+# Batch 4 Checkpoints
+- [x] `_review(state)` method is implemented and accurately evaluates success using the LLM.
+- [x] `_refine(state)` method is implemented and rewrites remaining steps upon failure.
+- [x] A hard limit for refinements (e.g., max 3) is enforced per step.
+- [x] The main `run` loop correctly increments `current_step_index` on success and invokes `_refine` on failure.

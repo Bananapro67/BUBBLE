@@ -202,22 +202,69 @@ class Orchestrator:
     async def _review(self, state: AgentState, execute_result: Dict[str, Any]) -> bool:
         """Review the execution result and determine if it was successful."""
         logger.debug("Executing _review phase")
-        # Placeholder logic
-        await asyncio.sleep(0.3)
-        # Assume success for now
-        return True
+        
+        router = LLMRouter(self.model_name, fallback_models=self.fallback_models)
+        current_step = state.plan[state.current_step_index]
+        
+        messages = [
+            {"role": "system", "content": "You are a review assistant. Respond ONLY with 'True' or 'False'."},
+            {"role": "user", "content": (
+                f"Step: {current_step}\n"
+                f"Execution Result: {json.dumps(execute_result)}\n\n"
+                "Did this execution successfully accomplish the current step? (True/False)"
+            )}
+        ]
+        
+        try:
+            response = router.completion(messages=messages)
+            content = response.choices[0].message.content.strip().lower()
+            return 'true' in content
+        except Exception as e:
+            logger.warning(f"Error during _review: {e}")
+            return execute_result.get("status") != "error"
         
     async def _refine(self, state: AgentState) -> None:
         """Refine the plan based on review feedback."""
         logger.debug("Executing _refine phase")
-        # Placeholder logic
-        await asyncio.sleep(0.3)
-        # For now, just increment the step index
-        state.current_step_index += 1
+        
+        router = LLMRouter(self.model_name, fallback_models=self.fallback_models)
+        current_step = state.plan[state.current_step_index]
+        remaining_steps = state.plan[state.current_step_index:]
+        past_actions_json = json.dumps(state.past_actions[-1] if state.past_actions else {})
+        
+        messages = [
+            {"role": "system", "content": "You are an expert planner. Output ONLY a JSON array of strings representing the new remaining steps."},
+            {"role": "user", "content": (
+                f"The current step '{current_step}' failed or needs refinement.\n"
+                f"Recent execution result: {past_actions_json}\n"
+                f"Original remaining steps: {json.dumps(remaining_steps)}\n\n"
+                "Analyze the failure and rewrite the remaining steps in the plan to achieve the overall goal. "
+                "Output ONLY a JSON array of strings. Do not include markdown blocks like ```json."
+            )}
+        ]
+        
+        try:
+            response = router.completion(messages=messages)
+            content = response.choices[0].message.content.strip()
+            
+            if content.startswith("```json"):
+                content = content[7:-3].strip()
+            elif content.startswith("```"):
+                content = content[3:-3].strip()
+                
+            parsed = json.loads(content)
+            if isinstance(parsed, list):
+                new_remaining = [str(step) for step in parsed]
+                state.plan = state.plan[:state.current_step_index] + new_remaining
+            else:
+                logger.warning("Parsed JSON for refinement is not an array")
+        except Exception as e:
+            logger.warning(f"Error during _refine: {e}")
         
     async def run(self, user_input: str, max_iterations: int = 10, status_callback=None) -> str:
         """Run the orchestrator loop."""
         state = AgentState(original_query=user_input)
+        refinements_per_step = {}
         
         iteration = 0
         while iteration < max_iterations:
@@ -238,9 +285,22 @@ class Orchestrator:
                 status_callback("review", state)
             is_success = await self._review(state, execute_result)
             
-            if status_callback:
-                status_callback("refine", state)
-            await self._refine(state)
+            step_idx = state.current_step_index
+            if step_idx not in refinements_per_step:
+                refinements_per_step[step_idx] = 0
+                
+            if execute_result["status"] == "error" or not is_success:
+                refinements_per_step[step_idx] += 1
+                if refinements_per_step[step_idx] < 3:
+                    if status_callback:
+                        status_callback("refine", state)
+                    await self._refine(state)
+                else:
+                    state.current_step_index += 1
+                    refinements_per_step[step_idx] = 0
+            else:
+                state.current_step_index += 1
+                refinements_per_step[step_idx] = 0
             
             iteration += 1
             

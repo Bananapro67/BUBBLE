@@ -33,6 +33,20 @@
   - [x] SubTask 11.1: Capture the raw output (or error traceback) from the tool execution.
   - [x] SubTask 11.2: Append the output and tool name to `state.past_actions`.
 
+# Batch 4 Tasks
+- [x] Task 12: Implement `_review(state)` Method
+  - [x] SubTask 12.1: Send the tool's output and the current plan step to the LLM.
+  - [x] SubTask 12.2: Ask a binary question: "Did this execution successfully accomplish the current step? (True/False)".
+  - [x] SubTask 12.3: Return a boolean indicating success.
+- [x] Task 13: Implement `_refine(state)` Method
+  - [x] SubTask 13.1: Provide the LLM with the failure/error and current state.
+  - [x] SubTask 13.2: Request the LLM to analyze the failure and rewrite the remaining steps in `state.plan` to route around the problem.
+  - [x] SubTask 13.3: Parse the new plan and update `state.plan`.
+- [x] Task 14: Orchestrator Loop Integration & Hard Limits
+  - [x] SubTask 14.1: Track the number of refinements per step in `Orchestrator` to prevent infinite loops (e.g., max 3 refinements per step).
+  - [x] SubTask 14.2: Update the `run` method to conditionally call `_refine` if `_review` is False or if `_execute` returns an error status.
+  - [x] SubTask 14.3: Increment `state.current_step_index` only when `_review` is True or the refinement limit is reached.
+
 # Task Dependencies
 - Task 2 depends on Task 1
 - Task 3 depends on Task 2
@@ -43,3 +57,6 @@
 - Task 9 depends on Task 8
 - Task 10 depends on Task 9
 - Task 11 depends on Task 10
+- Task 12 depends on Task 11
+- Task 13 depends on Task 12
+- Task 14 depends on Task 13
