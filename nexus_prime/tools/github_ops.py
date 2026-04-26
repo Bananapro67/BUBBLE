@@ -1,5 +1,6 @@
 import os
-from typing import Any, Dict
+import questionary
+from typing import Any, Dict, Optional, List
 from github import Github
 from github.GithubException import GithubException
 from .base import BaseTool, register_tool
@@ -7,11 +8,9 @@ from .base import BaseTool, register_tool
 @register_tool
 class GithubOpsTool(BaseTool):
     name = "github_ops"
-    description = "Perform various interactions with GitHub repositories."
+    description = "Perform various interactions with GitHub repositories (issues and pull requests)."
 
     def __init__(self) -> None:
-        # It's better to fetch the token during execute to allow dynamic environment changes,
-        # but initializing the client lazily is also fine.
         pass
 
     def _get_client(self) -> Github:
@@ -20,12 +19,12 @@ class GithubOpsTool(BaseTool):
             raise ValueError("GITHUB_TOKEN environment variable is not set.")
         return Github(token)
 
-    def execute(self, action: str, repo_name: str, **kwargs: Any) -> Dict[str, Any]:
+    def execute(self, action: str, repo_name: str, **kwargs: Any) -> Dict[str, Any]:  # type: ignore[override]
         """
         Execute a GitHub operation.
 
         Args:
-            action (str): The action to perform (e.g., 'get_repo_info', 'get_issues', 'create_issue').
+            action (str): The action to perform (e.g., 'get_repo_info', 'get_issues', 'create_issue', 'update_issue', 'close_issue', 'get_prs', 'create_pr', 'merge_pr', 'close_pr').
             repo_name (str): The repository name in the format 'owner/repo'.
             **kwargs: Additional arguments for specific actions.
 
@@ -36,6 +35,17 @@ class GithubOpsTool(BaseTool):
             raise ValueError("The 'action' parameter must be a non-empty string.")
         if not isinstance(repo_name, str) or not repo_name.strip():
             raise ValueError("The 'repo_name' parameter must be a non-empty string.")
+
+        # State-modifying actions require explicit consent
+        state_modifying_actions = [
+            "create_issue", "update_issue", "close_issue",
+            "create_pr", "merge_pr", "close_pr"
+        ]
+
+        if action in state_modifying_actions:
+            consent = questionary.confirm(f"Warning: GitHub action '{action}' on '{repo_name}' modifies state. Proceed?").ask()
+            if not consent:
+                return {"status": "Execution aborted by user."}
 
         client = self._get_client()
         try:
@@ -54,9 +64,11 @@ class GithubOpsTool(BaseTool):
                 state = kwargs.get("state", "open")
                 limit = kwargs.get("limit", 10)
                 issues = repo.get_issues(state=state)
-                result = []
+                result: List[Dict[str, Any]] = []
                 for idx, issue in enumerate(issues):
-                    if idx >= limit:
+                    if issue.pull_request is not None:
+                        continue # Skip PRs returned as issues
+                    if len(result) >= limit:
                         break
                     result.append({
                         "number": issue.number,
@@ -79,10 +91,78 @@ class GithubOpsTool(BaseTool):
                     "url": issue.html_url
                 }
 
+            elif action == "update_issue":
+                issue_number = kwargs.get("issue_number")
+                if not issue_number:
+                    raise ValueError("The 'issue_number' parameter is required.")
+                issue = repo.get_issue(number=int(issue_number))
+                
+                title = kwargs.get("title", issue.title)
+                body = kwargs.get("body", issue.body)
+                issue.edit(title=title, body=body)
+                return {"number": issue.number, "status": "updated", "url": issue.html_url}
+
+            elif action == "close_issue":
+                issue_number = kwargs.get("issue_number")
+                if not issue_number:
+                    raise ValueError("The 'issue_number' parameter is required.")
+                issue = repo.get_issue(number=int(issue_number))
+                issue.edit(state="closed")
+                return {"number": issue.number, "status": "closed"}
+
+            elif action == "get_prs":
+                state = kwargs.get("state", "open")
+                limit = kwargs.get("limit", 10)
+                prs = repo.get_pulls(state=state)
+                pr_result: List[Dict[str, Any]] = []
+                for idx, pr in enumerate(prs):
+                    if idx >= limit:
+                        break
+                    pr_result.append({
+                        "number": pr.number,
+                        "title": pr.title,
+                        "state": pr.state,
+                        "url": pr.html_url
+                    })
+                return {"pull_requests": pr_result}
+
+            elif action == "create_pr":
+                title = kwargs.get("title")
+                body = kwargs.get("body", "")
+                head = kwargs.get("head")
+                base = kwargs.get("base")
+                if not title or not head or not base:
+                    raise ValueError("Parameters 'title', 'head', and 'base' are required.")
+                
+                pr = repo.create_pull(title=title, body=body, head=head, base=base)
+                return {
+                    "number": pr.number,
+                    "title": pr.title,
+                    "url": pr.html_url
+                }
+
+            elif action == "merge_pr":
+                pr_number = kwargs.get("pr_number")
+                merge_method = kwargs.get("merge_method", "merge")
+                if not pr_number:
+                    raise ValueError("The 'pr_number' parameter is required.")
+                pr = repo.get_pull(number=int(pr_number))
+                status = pr.merge(merge_method=merge_method)
+                return {"number": pr.number, "merged": status.merged, "message": status.message}
+
+            elif action == "close_pr":
+                pr_number = kwargs.get("pr_number")
+                if not pr_number:
+                    raise ValueError("The 'pr_number' parameter is required.")
+                pr = repo.get_pull(number=int(pr_number))
+                pr.edit(state="closed")
+                return {"number": pr.number, "status": "closed"}
+
             else:
                 raise ValueError(f"Unsupported action: '{action}'")
 
         except GithubException as e:
-            raise RuntimeError(f"GitHub API error: {e.data.get('message', str(e))}")
+            error_msg = e.data.get('message', str(e)) if isinstance(e.data, dict) else str(e)
+            raise RuntimeError(f"GitHub API error: {error_msg}")
         except Exception as e:
             raise RuntimeError(f"GitHub operation failed: {e}")

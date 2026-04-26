@@ -7,6 +7,12 @@ import platform
 import subprocess
 import threading
 import uvicorn
+import questionary
+import os
+from rich.console import Console
+from rich.panel import Panel
+from rich.prompt import Confirm
+from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn, TaskProgressColumn
 
 from nexus_prime.core.orchestrator import Orchestrator, AgentState
 from nexus_prime.core.scheduler import scheduler, start_scheduler, stop_scheduler, execute_scheduled_task
@@ -21,6 +27,98 @@ from rich import print as rprint
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
+console = Console()
+
+def run_onboarding():
+    """Run the TUI onboarding wizard."""
+    if os.path.exists(".onboarding_complete"):
+        return
+        
+    console.print(Panel("[bold cyan]Welcome to Nexus-Prime Omni-Skill Setup[/bold cyan]\nConfigure your agent's capabilities below.", border_style="cyan"))
+    
+    # Omni-Skill categories
+    skills = questionary.checkbox(
+        "Select the Omni-Skill tools to enable:",
+        choices=[
+            questionary.Separator("--- Category A: Software Development & DevOps ---"),
+            questionary.Choice("GitHub Ops (github_ops.py) - # TODO: User must set GITHUB_TOKEN in .env", checked=True),
+            questionary.Choice("Code Analysis (code_analysis.py)", checked=True),
+            questionary.Choice("Automated QA (automated_qa.py)", checked=True),
+            questionary.Choice("Terminal Control (terminal_control.py)", checked=True),
+            questionary.Separator("--- Category B: Research & Knowledge Management ---"),
+            questionary.Choice("Web Search Pro (web_search_pro.py)"),
+            questionary.Choice("ArXiv Search (arxiv_search.py)"),
+            questionary.Choice("Session Memory (session_memory.py)"),
+            questionary.Separator("--- Category C: Productivity & Communication ---"),
+            questionary.Choice("Google Workspace (google_workspace.py) - # TODO: Set GOOGLE_CREDENTIALS in .env"),
+            questionary.Choice("Email Triage (email_triage.py)"),
+            questionary.Choice("Linear Integration (linear_integration.py) - # TODO: Set LINEAR_API_KEY in .env"),
+            questionary.Choice("Telephony Ops (telephony_ops.py) - # TODO: Set TWILIO_ACCOUNT_SID in .env"),
+            questionary.Separator("--- Category D: Creative & Media ---"),
+            questionary.Choice("Diagramming (diagramming.py)"),
+            questionary.Choice("YouTube Ops (youtube_ops.py)")
+        ]
+    ).ask()
+    
+    if skills is None:
+        console.print("[red]Onboarding cancelled. Exiting.[/red]")
+        sys.exit(0)
+        
+    console.print(f"[green]Selected skills:[/green] {', '.join(skills)}")
+    
+    with open(".onboarding_complete", "w") as f:
+        f.write("done")
+
+def run_ingestion(target_dir: str):
+    """Run the repo ingestion pipeline with a beautiful TUI progress bar."""
+    console.print(Panel(f"[bold cyan]Nexus-Prime Repo Ingestion[/bold cyan]\nTarget: {target_dir}", border_style="cyan"))
+    
+    engine = RepoIngestionEngine(target_dir=target_dir)
+    
+    with Progress(
+        SpinnerColumn(),
+        TextColumn("[progress.description]{task.description}"),
+        BarColumn(),
+        TaskProgressColumn(),
+        console=console
+    ) as progress:
+        # We simulate the 5 steps conceptually for the UI
+        task1 = progress.add_task("[cyan]Scanning and filtering files...", total=100)
+        task2 = progress.add_task("[magenta]Embedding and ChromaDB insertion...", total=100)
+        task3 = progress.add_task("[yellow]Analyzing Project Architecture...", total=100)
+        task4 = progress.add_task("[green]Mapping Dependencies...", total=100)
+        task5 = progress.add_task("[blue]Finalizing Context Index...", total=100)
+        
+        def ui_callback(status_msg: str):
+            if "Ingesting" in status_msg:
+                pass # Initial state
+            elif "Calculating" in status_msg:
+                progress.update(task1, completed=100)
+            elif "Analyzing" in status_msg:
+                progress.update(task2, completed=100)
+            elif "Mapping" in status_msg:
+                progress.update(task3, completed=100)
+            elif "Identifying" in status_msg:
+                progress.update(task4, completed=100)
+
+        try:
+            result = engine.traverse_and_ingest(progress_callback=ui_callback)
+            
+            # Ensure all are marked 100% at the end if not already
+            progress.update(task1, completed=100)
+            progress.update(task2, completed=100)
+            progress.update(task3, completed=100)
+            progress.update(task4, completed=100)
+            progress.update(task5, completed=100)
+            
+            console.print("\n[bold green]Ingestion Complete![/bold green]")
+            console.print(f"Files processed: {result.get('files_processed', 0)}")
+            console.print(f"Chunks created: {result.get('chunks_created', 0)}")
+            console.print(f"Skipped (binary/unreadable): {result.get('skipped_files', 0)}")
+            
+        except Exception as e:
+            console.print(f"\n[bold red]Ingestion Failed:[/bold red] {e}")
+            sys.exit(1)
 
 def run_api_server(host: str, port: int):
     """Run the FastAPI server using Uvicorn."""

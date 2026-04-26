@@ -63,6 +63,33 @@ def test_file_ops_tools(tmp_path):
     with pytest.raises(ValueError):
         write_tool.execute(file_path=test_path, content=None)
 
+@patch("nexus_prime.tools.system_ops.questionary.confirm")
+def test_file_write_consent_denied(mock_confirm, tmp_path):
+    mock_ask = MagicMock(return_value=False)
+    mock_confirm.return_value.ask = mock_ask
+
+    write_tool = registry.get_tool("file_write")
+    sensitive_path = "/etc/test_config.conf"
+    
+    result = write_tool.execute(file_path=sensitive_path, content="test")
+    assert result == "Execution aborted by user."
+    mock_confirm.assert_called_once()
+    
+@patch("nexus_prime.tools.system_ops.questionary.confirm")
+@patch("builtins.open", new_callable=MagicMock)
+@patch("os.makedirs")
+def test_file_write_consent_granted(mock_makedirs, mock_open, mock_confirm):
+    mock_confirm.return_value.ask.return_value = True
+
+    write_tool = registry.get_tool("file_write")
+    sensitive_path = "/etc/test_config.conf"
+    
+    result = write_tool.execute(file_path=sensitive_path, content="test content")
+    assert "Successfully wrote" in result
+    mock_confirm.assert_called_once()
+    mock_open.assert_called_once_with(sensitive_path, "w", encoding="utf-8")
+    mock_open.return_value.__enter__.return_value.write.assert_called_once_with("test content")
+
 def test_bash_execute_tool():
     tool = registry.get_tool("bash_execute")
     
@@ -79,6 +106,35 @@ def test_bash_execute_tool():
         
     with pytest.raises(RuntimeError, match="timed out"):
         tool.execute(command="sleep 2", timeout=1)
+
+@patch("nexus_prime.tools.system_ops.questionary.confirm")
+def test_bash_execute_consent_denied(mock_confirm):
+    mock_confirm.return_value.ask.return_value = False
+    tool = registry.get_tool("bash_execute")
+    
+    # 'rm' is a destructive command
+    result = tool.execute(command="rm -rf /")
+    assert result["stdout"] == "Execution aborted by user."
+    assert result["returncode"] == 1
+    mock_confirm.assert_called_once()
+
+@patch("nexus_prime.tools.system_ops.questionary.confirm")
+@patch("nexus_prime.tools.system_ops.subprocess.run")
+def test_bash_execute_consent_granted(mock_run, mock_confirm):
+    mock_confirm.return_value.ask.return_value = True
+    mock_run_result = MagicMock()
+    mock_run_result.stdout = "deleted"
+    mock_run_result.stderr = ""
+    mock_run_result.returncode = 0
+    mock_run.return_value = mock_run_result
+    
+    tool = registry.get_tool("bash_execute")
+    
+    result = tool.execute(command="rm -rf /tmp/test")
+    assert result["stdout"] == "deleted"
+    assert result["returncode"] == 0
+    mock_confirm.assert_called_once()
+    mock_run.assert_called_once()
 
 @patch("nexus_prime.tools.github_ops.Github")
 @patch.dict(os.environ, {"GITHUB_TOKEN": "fake_token"})

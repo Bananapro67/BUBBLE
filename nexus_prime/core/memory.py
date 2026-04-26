@@ -94,11 +94,15 @@ class VectorMemory:
             )
             
             formatted_results = []
-            if results and results.get("documents") and len(results["documents"]) > 0:
-                docs = results["documents"][0]
-                metadatas = results["metadatas"][0] if results.get("metadatas") else [None] * len(docs)
-                ids = results["ids"][0]
-                distances = results["distances"][0] if results.get("distances") else [None] * len(docs)
+            if results and results.get("documents"):
+                docs_raw = results.get("documents")
+                docs = docs_raw[0] if docs_raw else []
+                metadatas_raw = results.get("metadatas")
+                metadatas = metadatas_raw[0] if metadatas_raw else [None] * len(docs)  # type: ignore
+                ids_raw = results.get("ids")
+                ids = ids_raw[0] if ids_raw else []
+                distances_raw = results.get("distances")
+                distances = distances_raw[0] if distances_raw else [None] * len(docs)  # type: ignore
                 
                 for doc, meta, doc_id, dist in zip(docs, metadatas, ids, distances):
                     formatted_results.append({

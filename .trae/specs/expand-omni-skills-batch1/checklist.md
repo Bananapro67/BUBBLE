@@ -1,0 +1,9 @@
+- [x] TUI Onboarding Wizard in `main.py` is updated to display all categories (A, B, C, D) and their tools.
+- [x] `github_ops.py` is implemented and handles PRs and issues lifecycle.
+- [x] `github_ops.py` correctly prompts for `[Y/n]` consent before any state-modifying actions.
+- [x] `code_analysis.py` is implemented and uses the sandbox for dynamic evaluation.
+- [x] `automated_qa.py` is implemented and uses the sandbox for dynamic testing/evaluation.
+- [x] `terminal_control.py` is implemented and explicitly prompts for `[Y/n]` consent before executing commands.
+- [x] All new tools securely load credentials via `os.getenv()`.
+- [x] Strict type hinting and schemas are maintained for all Batch 1 tools.
+- [x] All new tools are correctly registered and exported in `tools/__init__.py`.

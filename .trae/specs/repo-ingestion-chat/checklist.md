@@ -1,0 +1,7 @@
+- [ ] `pathspec` is added to `requirements.txt` and installed.
+- [x] `core/repo_ingestion.py` successfully parses directories, respects `.gitignore`, and chunks/hashes code files safely.
+- [x] Ingested chunks are stored in the `nexus_code_context` ChromaDB collection.
+- [x] A `rich` multi-step progress UI is displayed during ingestion in `main.py`.
+- [x] `tools/repo_chat.py` is implemented, registered, and correctly queries the `nexus_code_context` collection.
+- [x] Unreadable/binary files are skipped gracefully during ingestion without crashing.
+- [x] Strict type hinting and schemas are maintained for all new code.
