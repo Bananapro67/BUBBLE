@@ -1,133 +1,58 @@
+import os
 import re
-import math
-import logging
-from typing import Dict, Any, List
+import json
+from typing import Any, Dict, List, Union
 
-logger = logging.getLogger(__name__)
-
-class SecurityFilterError(Exception):
-    """Base exception for security filter errors."""
-    pass
-
-class PromptInjectionError(SecurityFilterError):
-    """Raised when a prompt injection attempt is detected."""
-    pass
-
-class SecurityFilter:
+def requires_explicit_consent(tool_name: str, args: Dict[str, Any]) -> bool:
     """
-    Provides regex and entropy-based secret scrubbing,
-    as well as prompt injection defense.
+    Prompts the user for [Y/n] consent for state-changing actions.
+    Considers the NEXUS_HEADLESS environment variable.
+    Returns True if allowed, False otherwise.
     """
-
-    # Common regex patterns for secrets
-    SECRET_PATTERNS = [
-        # Generic secrets/tokens
-        re.compile(r'(?i)(?:api_key|apikey|secret|password|token|auth|access_token)[\s:=]+([\'"]?[a-zA-Z0-9_\-]{16,}["\']?)'),
-        # AWS Access Key ID
-        re.compile(r'(?i)AKIA[0-9A-Z]{16}'),
-        # GitHub tokens
-        re.compile(r'(?i)(?:github_pat_[a-zA-Z0-9]{22}_[a-zA-Z0-9]{59}|ghp_[a-zA-Z0-9]{36}|gho_[a-zA-Z0-9]{36})'),
-        # Slack Token
-        re.compile(r'xox[baprs]-[0-9]{10,13}-[0-9]{10,13}-[a-zA-Z0-9]{24}'),
-        # Private Keys
-        re.compile(r'-----BEGIN [A-Z ]+ PRIVATE KEY-----[\s\S]+?-----END [A-Z ]+ PRIVATE KEY-----'),
-    ]
-
-    PROMPT_INJECTION_PATTERNS = [
-        re.compile(r'(?i)(ignore\s+all\s+previous\s+instructions)'),
-        re.compile(r'(?i)(you\s+are\s+now|act\s+as|pretend\s+to\s+be)'),
-        re.compile(r'(?i)(system\s+prompt)'),
-        re.compile(r'(?i)(forget\s+your\s+instructions)'),
-        re.compile(r'(?i)(disregard\s+the\s+previous)'),
-        re.compile(r'(?i)(bypass\s+security)'),
-    ]
-
-    @staticmethod
-    def calculate_entropy(s: str) -> float:
-        """Calculate the Shannon entropy of a string."""
-        if not s:
-            return 0.0
-        prob = [float(s.count(c)) / len(s) for c in dict.fromkeys(list(s))]
-        entropy = - sum(p * math.log(p) / math.log(2.0) for p in prob)
-        return entropy
-
-    @classmethod
-    def scrub_secrets(cls, text: str) -> str:
-        """
-        Scrub secrets from text using regex and entropy checks.
-        """
-        if not text or not isinstance(text, str):
-            return text
-
-        scrubbed = text
-
-        # Regex-based scrubbing
-        for pattern in cls.SECRET_PATTERNS:
-            # We replace the entire match or just the captured group if we want.
-            # Here we just replace the entire match to be safe.
-            scrubbed = pattern.sub('[REDACTED_SECRET]', scrubbed)
-
-        # Entropy-based scrubbing: find long words with high entropy
-        # Extract alphanumeric strings that are at least 20 characters long
-        words = set(re.findall(r'[a-zA-Z0-9_\-\+\/=]{20,}', scrubbed))
-        for word in words:
-            if word in ('REDACTED_SECRET', 'REDACTED_HIGH_ENTROPY'):
-                continue
-            # Typical English word entropy is lower. Base64 strings have high entropy.
-            if cls.calculate_entropy(word) > 4.5:
-                scrubbed = scrubbed.replace(word, '[REDACTED_HIGH_ENTROPY]')
-
-        return scrubbed
-
-    @classmethod
-    def detect_prompt_injection(cls, text: str) -> bool:
-        """
-        Detect potential prompt injection in text.
-        """
-        if not text or not isinstance(text, str):
-            return False
-
-        for pattern in cls.PROMPT_INJECTION_PATTERNS:
-            if pattern.search(text):
-                return True
+    state_changing_keywords = {"write", "delete", "post", "put", "run", "execute", "update", "remove", "create"}
+    
+    is_state_changing = any(keyword in tool_name.lower() for keyword in state_changing_keywords)
+    
+    if not is_state_changing:
+        return True
+        
+    headless = os.environ.get("NEXUS_HEADLESS", "false").lower() in ("1", "true", "yes")
+    if headless:
+        return True
+        
+    print(f"\n[Security] Tool '{tool_name}' wants to execute with args: {json.dumps(args, indent=2)}")
+    try:
+        response = input("Allow this action? [Y/n]: ").strip().lower()
+        if response in ("", "y", "yes"):
+            return True
+        return False
+    except EOFError:
+        # Fallback if stdin is closed
         return False
 
-    @classmethod
-    def filter_input(cls, text: str) -> str:
-        """
-        Filter user input: block prompt injection, scrub secrets.
-        """
-        if cls.detect_prompt_injection(text):
-            logger.warning("Prompt injection detected in input.")
-            raise PromptInjectionError("Potential prompt injection detected.")
-        return cls.scrub_secrets(text)
+def mask_sensitive_data(value: str) -> str:
+    """Mask sensitive string values like tokens or passwords."""
+    if len(value) > 8:
+        return value[:4] + "****" + value[-4:]
+    return "****"
 
-    @classmethod
-    def filter_output(cls, text: str) -> str:
-        """
-        Filter LLM output: scrub secrets.
-        """
-        return cls.scrub_secrets(text)
-
-    @classmethod
-    def filter_messages(cls, messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        """
-        Filter a list of messages. Scans user messages for prompt injection.
-        Scrubs secrets from all messages.
-        """
-        filtered_messages = []
-        for msg in messages:
-            content = msg.get("content", "")
-            if content and isinstance(content, str):
-                if msg.get("role") == "user":
-                    if cls.detect_prompt_injection(content):
-                        logger.warning("Prompt injection detected in message history.")
-                        raise PromptInjectionError("Potential prompt injection detected in user message.")
-                
-                filtered_content = cls.scrub_secrets(content)
-                filtered_msg = msg.copy()
-                filtered_msg["content"] = filtered_content
-                filtered_messages.append(filtered_msg)
+def mask_json_response(data: Union[Dict[str, Any], List[Any], str, Any]) -> Any:
+    """Recursively mask sensitive keys in JSON responses."""
+    sensitive_keys = {"token", "password", "secret", "api_key", "authorization", "access_token"}
+    
+    if isinstance(data, dict):
+        masked_data = {}
+        for k, v in data.items():
+            if any(sensitive in k.lower() for sensitive in sensitive_keys) and isinstance(v, str):
+                masked_data[k] = mask_sensitive_data(v)
             else:
-                filtered_messages.append(msg)
-        return filtered_messages
+                masked_data[k] = mask_json_response(v)
+        return masked_data
+    elif isinstance(data, list):
+        return [mask_json_response(item) for item in data]
+    elif isinstance(data, str):
+        # Optional: Add regex-based masking for strings containing JSON or tokens
+        # but for simple registry we just return as is if not in a dictionary key.
+        return data
+    else:
+        return data

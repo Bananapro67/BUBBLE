@@ -51,14 +51,18 @@ On your very first run (or via the installation scripts above), Nexus Prime will
 4. **Messaging Channels**: Setting up Telegram, Discord, or other integrations.
 5. **Skills Onboarding**: Enabling specific capabilities (e.g., Web Search, System Ops, GitHub Ops).
 
-### 4. Manual Setup (For Developers / GitHub Codespaces)
+### 4. Manual Setup (For Developers)
 
-If you prefer to set up the environment manually, or if you are running inside a pre-cloned **GitHub Codespace**:
+If you prefer to set up the environment manually:
 
 ```bash
+# Clone and enter the directory
+git clone https://github.com/Bananapro67/BUBBLE.git nexus-prime
+cd nexus-prime
+
 # Setup Virtual Environment
 python3 -m venv venv
-source venv/bin/activate
+source venv/bin/activate  # On Windows: venv\Scripts\activate
 
 # Install Dependencies
 pip install -r requirements.txt

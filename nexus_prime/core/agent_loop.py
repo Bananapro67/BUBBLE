@@ -6,13 +6,11 @@ import sys
 import importlib
 from typing import Any, Dict, List, Optional
 
-import litellm
-from litellm import completion
-
-from nexus_prime.core.memory import VectorMemory, StateMemory
-from nexus_prime.core.sandbox import sandbox_execution
+from nexus_prime.core.memory import VectorMemory
+from nexus_prime.core.llm_router import LLMRouter
 from nexus_prime.tools.base import registry, BaseTool
-from nexus_prime.core.security_filter import SecurityFilter, PromptInjectionError
+from nexus_prime.tools.unified_adapter import load_unified_adapters
+from nexus_prime.core.security_filter import mask_json_response
 
 logger = logging.getLogger(__name__)
 
@@ -34,13 +32,16 @@ class AgentLoop:
         model_name: str = "gpt-4o",
         memory: Optional[VectorMemory] = None,
         max_iterations: int = 15,
-        max_retries: int = 3
+        max_retries: int = 3,
+        fallback_models: Optional[List[str]] = None
     ) -> None:
         self.model_name = model_name
         self.memory = memory
         self.max_iterations = max_iterations
         self.max_retries = max_retries
+        load_unified_adapters()
         self.tools = self._get_tool_schemas()
+        self.llm_router = LLMRouter(primary_model=model_name, fallback_models=fallback_models)
 
     def _get_tool_schemas(self) -> List[Dict[str, Any]]:
         """
@@ -246,12 +247,8 @@ Output ONLY valid Python code. Do not include markdown formatting like ```python
         
         for iteration in range(self.max_iterations):
             try:
-                # Security filter on messages before sending to LLM
-                messages = SecurityFilter.filter_messages(messages)
-
-                # 2. Execution of completion
-                response = completion(
-                    model=self.model_name,
+                # 2. Execution of completion using LLMRouter
+                response = self.llm_router.completion(
                     messages=messages,
                     tools=self.tools if self.tools else None,
                 )
@@ -300,6 +297,10 @@ Output ONLY valid Python code. Do not include markdown formatting like ```python
                                 tool = self._learn_tool(tool_name, tool_call.function.arguments)
                                 
                             result = tool.execute(**args)
+                            
+                            # Apply security filter to mask sensitive data
+                            result = mask_json_response(result)
+                            
                             consecutive_tool_failures = 0
                             
                             tool_response_str = json.dumps(result) if not isinstance(result, str) else result

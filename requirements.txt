@@ -11,5 +11,8 @@ PyGithub
 litellm
 apscheduler
 httpx
-docker
-pathspec
+rich
+questionary
+pyyaml
+apscheduler
+SQLAlchemy
