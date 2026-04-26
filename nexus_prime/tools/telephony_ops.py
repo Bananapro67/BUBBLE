@@ -38,9 +38,9 @@ class TelephonyOpsTool(BaseTool):
         state_modifying_actions = ["buy_number", "trigger_call"]
         
         if action in state_modifying_actions:
-            consent = questionary.confirm(f"Warning: Telephony action '{action}' modifies state (and incurs costs). Proceed?").ask()
-            if not consent:
-                return {"status": "Execution aborted by user."}
+            from nexus_prime.core.security_filter import requires_explicit_consent
+            if not requires_explicit_consent("telephony_ops", {"action": action, **kwargs}):
+                return {"status": "Execution aborted by user or security policy."}
 
         if action == "search_numbers":
             country_code = kwargs.get("country_code", "US")

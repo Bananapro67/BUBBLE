@@ -40,9 +40,9 @@ class DiagrammingTool(BaseTool):
                 raise ValueError("Parameters 'content' and 'file_path' are required to save a diagram.")
 
             # Explicit consent is required to save files to disk
-            consent = questionary.confirm(f"Warning: Diagramming tool wants to save a file to '{file_path}'. Proceed?").ask()
-            if not consent:
-                return {"status": "Execution aborted by user."}
+            from nexus_prime.core.security_filter import requires_explicit_consent
+            if not requires_explicit_consent("diagramming", {"file_path": file_path, "content_length": len(content)}):
+                return {"status": "Execution aborted by user or security policy."}
 
             try:
                 # Ensure the directory exists

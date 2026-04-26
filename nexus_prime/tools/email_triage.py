@@ -30,9 +30,9 @@ class EmailTriageTool(BaseTool):
         state_modifying_actions = ["draft_reply", "send_reply"]
         
         if action in state_modifying_actions:
-            consent = questionary.confirm(f"Warning: Email Triage action '{action}' modifies state. Proceed?").ask()
-            if not consent:
-                return {"status": "Execution aborted by user."}
+            from nexus_prime.core.security_filter import requires_explicit_consent
+            if not requires_explicit_consent("email_triage", {"action": action, **kwargs}):
+                return {"status": "Execution aborted by user or security policy."}
 
         if action == "list_threads":
             limit = kwargs.get("limit", 10)

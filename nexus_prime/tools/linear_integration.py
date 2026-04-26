@@ -30,9 +30,9 @@ class LinearIntegrationTool(BaseTool):
         state_modifying_actions = ["create_issue", "update_issue"]
         
         if action in state_modifying_actions:
-            consent = questionary.confirm(f"Warning: Linear action '{action}' modifies state. Proceed?").ask()
-            if not consent:
-                return {"status": "Execution aborted by user."}
+            from nexus_prime.core.security_filter import requires_explicit_consent
+            if not requires_explicit_consent("linear_integration", {"action": action, **kwargs}):
+                return {"status": "Execution aborted by user or security policy."}
 
         headers = {
             "Authorization": api_key,

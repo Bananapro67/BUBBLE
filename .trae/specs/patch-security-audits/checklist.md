@@ -1,0 +1,8 @@
+- [x] API endpoints are protected by token authentication (`Depends()`).
+- [x] API errors return generic messages without exposing stack traces.
+- [x] OpenAPI docs are disabled in production.
+- [x] `code_analysis.py` strictly prevents reading files outside the workspace.
+- [x] Subprocesses in `terminal_control.py` and `sandbox.py` use `shell=False` with list arguments.
+- [x] `sandbox_execution` fallback in `agent_loop.py` is safely isolated or removed.
+- [x] Headless mode no longer automatically bypasses consent in `security_filter.py`.
+- [x] `github_ops.py` and `terminal_control.py` use the centralized consent mechanism, avoiding `questionary` EOF errors.

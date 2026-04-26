@@ -63,23 +63,24 @@ def test_file_ops_tools(tmp_path):
     with pytest.raises(ValueError):
         write_tool.execute(file_path=test_path, content=None)
 
-@patch("nexus_prime.tools.system_ops.questionary.confirm")
+@patch("nexus_prime.core.security_filter.requires_explicit_consent")
 def test_file_write_consent_denied(mock_confirm, tmp_path):
-    mock_ask = MagicMock(return_value=False)
-    mock_confirm.return_value.ask = mock_ask
+    
+    
 
+    mock_confirm.return_value = False
     write_tool = registry.get_tool("file_write")
     sensitive_path = "/etc/test_config.conf"
-    
+
     result = write_tool.execute(file_path=sensitive_path, content="test")
-    assert result == "Execution aborted by user."
+    assert result == "Execution aborted by user or security policy."
     mock_confirm.assert_called_once()
     
-@patch("nexus_prime.tools.system_ops.questionary.confirm")
+@patch("nexus_prime.core.security_filter.requires_explicit_consent")
 @patch("builtins.open", new_callable=MagicMock)
 @patch("os.makedirs")
 def test_file_write_consent_granted(mock_makedirs, mock_open, mock_confirm):
-    mock_confirm.return_value.ask.return_value = True
+    mock_confirm.return_value = True
 
     write_tool = registry.get_tool("file_write")
     sensitive_path = "/etc/test_config.conf"
@@ -97,8 +98,8 @@ def test_bash_execute_tool():
     assert result["returncode"] == 0
     assert result["stdout"].strip() == "test"
     
-    result = tool.execute(command="exit 1")
-    assert result["returncode"] == 1
+    result = tool.execute(command="false")
+    assert result["returncode"] != 0
     
     # Test Error cases
     with pytest.raises(ValueError):
@@ -107,21 +108,21 @@ def test_bash_execute_tool():
     with pytest.raises(RuntimeError, match="timed out"):
         tool.execute(command="sleep 2", timeout=1)
 
-@patch("nexus_prime.tools.system_ops.questionary.confirm")
+@patch("nexus_prime.core.security_filter.requires_explicit_consent")
 def test_bash_execute_consent_denied(mock_confirm):
-    mock_confirm.return_value.ask.return_value = False
+    mock_confirm.return_value = False
     tool = registry.get_tool("bash_execute")
     
     # 'rm' is a destructive command
     result = tool.execute(command="rm -rf /")
-    assert result["stdout"] == "Execution aborted by user."
+    assert result["stdout"] == "Execution aborted by user or security policy."
     assert result["returncode"] == 1
     mock_confirm.assert_called_once()
 
-@patch("nexus_prime.tools.system_ops.questionary.confirm")
+@patch("nexus_prime.core.security_filter.requires_explicit_consent")
 @patch("nexus_prime.tools.system_ops.subprocess.run")
 def test_bash_execute_consent_granted(mock_run, mock_confirm):
-    mock_confirm.return_value.ask.return_value = True
+    mock_confirm.return_value = True
     mock_run_result = MagicMock()
     mock_run_result.stdout = "deleted"
     mock_run_result.stderr = ""

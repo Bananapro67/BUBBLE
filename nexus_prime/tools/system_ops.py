@@ -69,9 +69,9 @@ class FileWriteTool(BaseTool):
             raise ValueError("The 'content' parameter must be a string.")
 
         if is_sensitive_path(file_path):
-            consent = questionary.confirm(f"Warning: '{file_path}' is a sensitive path. Do you want to proceed?").ask()
-            if not consent:
-                return "Execution aborted by user."
+            from nexus_prime.core.security_filter import requires_explicit_consent
+            if not requires_explicit_consent("file_write", {"file_path": file_path, "content_length": len(content)}):
+                return "Execution aborted by user or security policy."
 
         mode = "a" if append else "w"
         try:
@@ -104,18 +104,20 @@ class BashExecuteTool(BaseTool):
             raise ValueError("The 'command' parameter must be a non-empty string.")
 
         if is_destructive_command(command):
-            consent = questionary.confirm(f"Warning: The command '{command}' appears to be destructive. Do you want to proceed?").ask()
-            if not consent:
+            from nexus_prime.core.security_filter import requires_explicit_consent
+            if not requires_explicit_consent("bash_execute", {"command": command}):
                 return {
-                    "stdout": "Execution aborted by user.",
+                    "stdout": "Execution aborted by user or security policy.",
                     "stderr": "",
                     "returncode": 1
                 }
 
         try:
+            import shlex
+            cmd_list = shlex.split(command)
             result = subprocess.run(
-                command,
-                shell=True,
+                cmd_list,
+                shell=False,
                 cwd=cwd,
                 capture_output=True,
                 text=True,

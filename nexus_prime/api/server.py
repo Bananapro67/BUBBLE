@@ -1,5 +1,5 @@
 from fastapi import FastAPI, HTTPException, BackgroundTasks, Depends, Security
-from fastapi.security.api_key import APIKeyHeader
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 import logging
 import os
@@ -10,17 +10,16 @@ from nexus_prime.core.memory import VectorMemory
 
 logger = logging.getLogger(__name__)
 
-API_KEY_NAME = "X-API-Key"
-api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=True)
+security = HTTPBearer()
 
-def get_api_key(api_key_header: str = Security(api_key_header)):
-    # Retrieve the expected API key from environment variable
-    expected_api_key = os.environ.get("NEXUS_API_KEY", "default-dev-key")
-    if api_key_header != expected_api_key:
+def get_token(credentials: HTTPAuthorizationCredentials = Security(security)):
+    # Retrieve the expected API token from environment variable
+    expected_token = os.environ.get("NEXUS_API_TOKEN", "default-dev-token")
+    if credentials.credentials != expected_token:
         raise HTTPException(status_code=403, detail="Could not validate credentials")
-    return api_key_header
+    return credentials.credentials
 
-is_production = os.environ.get("ENVIRONMENT", "development").lower() == "production"
+is_production = os.environ.get("ENV", "development").lower() == "production"
 app = FastAPI(
     title="Nexus Prime API", 
     description="API for interacting with Nexus Prime Agent", 
@@ -44,7 +43,7 @@ class RunTaskResponse(BaseModel):
 # A global memory instance could be initialized here if needed
 memory_instance = VectorMemory()
 
-@app.post("/run", response_model=RunTaskResponse, dependencies=[Depends(get_api_key)])
+@app.post("/run", response_model=RunTaskResponse, dependencies=[Depends(get_token)])
 async def run_task(request: RunTaskRequest):
     """Run a task using the agent loop."""
     try:

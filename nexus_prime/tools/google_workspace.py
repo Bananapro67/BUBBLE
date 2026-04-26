@@ -30,9 +30,9 @@ class GoogleWorkspaceTool(BaseTool):
         state_modifying_actions = ["send_email", "create_event", "write_sheet"]
         
         if action in state_modifying_actions:
-            consent = questionary.confirm(f"Warning: Google Workspace action '{action}' modifies state. Proceed?").ask()
-            if not consent:
-                return {"status": "Execution aborted by user."}
+            from nexus_prime.core.security_filter import requires_explicit_consent
+            if not requires_explicit_consent("google_workspace", {"action": action, **kwargs}):
+                return {"status": "Execution aborted by user or security policy."}
 
         if action == "send_email":
             to = kwargs.get("to")
