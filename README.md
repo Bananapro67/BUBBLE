@@ -34,7 +34,8 @@ curl -sL https://raw.githubusercontent.com/Bananapro67/BUBBLE/main/scripts/setup
 powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/Bananapro67/BUBBLE/main/scripts/setup.ps1 | iex"
 ```
 
-#### Method C: NPM Global Wrapper (Requires Node.js)
+#### Method C: NPM Global Wrapper (Requires Node.js, Experimental)
+This is currently experimental: the Node wrapper script is a placeholder and does not yet provide full CLI functionality.
 ```bash
 git clone https://github.com/Bananapro67/BUBBLE.git nexus-prime
 cd nexus-prime
@@ -84,6 +85,59 @@ PYTHONPATH=. python nexus_prime/main.py --model "nvidia_nim/meta/llama-3.1-70b-i
 
 ### 6. Running Tests
 Execute the test suite using `pytest`:
+```bash
+PYTHONPATH=. pytest
+```
+
+## API Usage
+
+The API server is started by default when you run `nexus_prime/main.py`. By default it binds to `127.0.0.1:8000`.
+
+The `/run` endpoint is protected with `Authorization: Bearer ...` and validates against `NEXUS_API_TOKEN` (defaults to `default-dev-token` in code). The default is unsafe if you expose the server beyond localhost—set a real token.
+
+### Health Check
+```bash
+curl -sS \
+  http://127.0.0.1:8000/health
+```
+
+### Run a Task
+```bash
+export NEXUS_API_TOKEN="change-me"
+
+curl -sS \
+  -H "Authorization: Bearer $NEXUS_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  http://127.0.0.1:8000/run \
+  -d '{
+    "task": "Summarize the repository architecture.",
+    "model_name": "gpt-4o",
+    "max_iterations": 15,
+    "max_retries": 3
+  }'
+```
+
+## Environment Variables
+
+| Variable | Purpose | Example |
+|---|---|---|
+| `NEXUS_API_TOKEN` | API auth token for `/run` (and any endpoint protected by auth). Defaults to `default-dev-token` in code; do not rely on this outside local dev. | `export NEXUS_API_TOKEN="..."` |
+| `ENV` | Controls API docs exposure (production disables `/docs`, `/redoc`, `/openapi.json`). | `export ENV=production` |
+| `NEXUS_HEADLESS` | Headless mode: denies state-changing tool actions by default (prevents interactive prompts in API/headless contexts). | `export NEXUS_HEADLESS=1` |
+| `GITHUB_TOKEN` | Enables GitHub operations tooling. | `export GITHUB_TOKEN="..."` |
+| `NVIDIA_NIM_API_KEY` | Auth for NVIDIA NIM when using NIM-backed models via `litellm`. | `export NVIDIA_NIM_API_KEY="..."` |
+| `LITELLM_BASE_URL` | Base URL override for `litellm` routing (may also be set via `config.yaml`). | `export LITELLM_BASE_URL="http://localhost:11434"` |
+
+## Developer Guide
+
+### Local Run
+Run the app (CLI + API server by default) directly from source:
+```bash
+PYTHONPATH=. python nexus_prime/main.py
+```
+
+### Tests
+Run the test suite:
 ```bash
 PYTHONPATH=. pytest
 ```
