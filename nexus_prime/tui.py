@@ -2,16 +2,35 @@ import os
 import sys
 import platform
 import subprocess
-import yaml
-import questionary
-import requests
-from rich.console import Console
-from rich.panel import Panel
-from rich.text import Text
-from rich.layout import Layout
-from rich.table import Table
+try:
+    import yaml
+except ImportError:
+    yaml = None
 
-console = Console()
+try:
+    import questionary
+except ImportError:
+    questionary = None
+
+try:
+    import requests
+except ImportError:
+    requests = None
+
+try:
+    from rich.console import Console
+    from rich.panel import Panel
+    from rich.text import Text
+    from rich.layout import Layout
+    from rich.table import Table
+except ImportError:
+    Console = None
+    Panel = None
+    Text = None
+    Layout = None
+    Table = None
+
+console = Console() if Console else None
 
 def get_os_info():
     os_name = platform.system().lower()
@@ -106,10 +125,11 @@ def phase_2_security():
         console.print("\n[red]Aborting installation. Stay safe![/red]")
         sys.exit(0)
 
-import requests
 import urllib.error
 
 def check_local_model_health(base_url: str) -> bool:
+    if not requests:
+        return False
     try:
         console.print(f"[dim]Checking health for {base_url}...[/dim]")
         # A simple health check to see if the server responds
@@ -419,8 +439,25 @@ def phase_7_hatch():
 def run_tui_wizard():
     if os.path.exists(".env") and "SETUP_COMPLETE=true" in open(".env").read():
         return
-        
+
+    if not sys.stdin.isatty():
+        if console:
+            console.print("[yellow]Interactive setup requires a TTY.[/yellow]")
+            console.print("Re-run from an interactive terminal, for example:")
+            console.print("  PYTHONPATH=. python nexus_prime/main.py")
+        else:
+            print("Interactive setup requires a TTY.")
+            print("Re-run from an interactive terminal, for example:")
+            print("  PYTHONPATH=. python nexus_prime/main.py")
+        sys.exit(0)
+
     try:
+        if not console or not questionary or not yaml:
+            print("Interactive setup dependencies are missing.")
+            print("Install requirements and re-run from an interactive terminal, for example:")
+            print("  pip install -r requirements.txt")
+            print("  PYTHONPATH=. python nexus_prime/main.py")
+            sys.exit(1)
         phase_1_bootstrap()
         phase_2_security()
         phase_3_api_selection()
@@ -428,8 +465,21 @@ def run_tui_wizard():
         phase_5_app_store()
         phase_6_proactive()
         phase_7_hatch()
+    except EOFError:
+        if console:
+            console.print("[yellow]Interactive setup requires a TTY.[/yellow]")
+            console.print("Re-run from an interactive terminal, for example:")
+            console.print("  PYTHONPATH=. python nexus_prime/main.py")
+        else:
+            print("Interactive setup requires a TTY.")
+            print("Re-run from an interactive terminal, for example:")
+            print("  PYTHONPATH=. python nexus_prime/main.py")
+        sys.exit(0)
     except KeyboardInterrupt:
-        console.print("\n[red]Setup interrupted by user. Aborting.[/red]")
+        if console:
+            console.print("\n[red]Setup interrupted by user. Aborting.[/red]")
+        else:
+            print("Setup interrupted by user. Aborting.")
         sys.exit(1)
 
 if __name__ == "__main__":

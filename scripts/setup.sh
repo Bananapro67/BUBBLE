@@ -61,4 +61,13 @@ pip install -r requirements.txt
 
 # Launch the TUI Wizard
 echo -e "${GREEN}Installation complete! Launching Nexus-Prime Setup Wizard...${NC}"
-PYTHONPATH=. python nexus_prime/main.py
+if [ -t 0 ]; then
+    PYTHONPATH=. python nexus_prime/main.py
+else
+    if [ -r /dev/tty ]; then
+        PYTHONPATH=. python nexus_prime/main.py < /dev/tty
+    else
+        echo -e "${YELLOW}Non-interactive stdin detected and /dev/tty is unavailable.${NC}"
+        PYTHONPATH=. python nexus_prime/main.py
+    fi
+fi

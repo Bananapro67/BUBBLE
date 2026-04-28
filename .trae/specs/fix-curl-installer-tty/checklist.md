@@ -1,0 +1,5 @@
+- [x] Running `curl -sL .../scripts/setup.sh | bash` in Codespaces no longer crashes the wizard with “Input is not a terminal (fd=0)” / `EOFError`.
+- [x] If `/dev/tty` is unavailable, the installer exits gracefully with clear manual setup steps (no stack trace).
+- [x] The wizard detects non-TTY execution and exits with a helpful message instead of raising `EOFError`.
+- [x] No secrets/tokens are printed to logs during install or fallback messaging.
+- [x] Any added tests/scripts pass in CI (non-interactive execution).
