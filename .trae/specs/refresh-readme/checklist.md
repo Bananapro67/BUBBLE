@@ -1,0 +1,5 @@
+- [x] README commands and paths match the current repository structure.
+- [x] README install snippets reference the correct GitHub repo and default branch.
+- [x] README includes API usage examples for `/health` and `/run` with the correct auth header format.
+- [x] README includes an environment variable reference (includes `NEXUS_API_TOKEN`, `ENV`, `NEXUS_HEADLESS`, and common provider tokens).
+- [x] README includes a developer guide with correct local run steps and test commands.
